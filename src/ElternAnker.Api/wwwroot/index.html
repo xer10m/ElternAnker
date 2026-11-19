@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ElternAnker – Chat</title>
+    <style>
+        :root {
+            --primary: #3b82f6;
+            --primary-hover: #2563eb;
+            --bg: #f8fafc;
+            --surface: #ffffff;
+            --text: #1e293b;
+            --text-muted: #64748b;
+            --border: #e2e8f0;
+            --assistant-bg: #f1f5f9;
+            --user-bg: #3b82f6;
+            --user-text: #ffffff;
+            --shadow: 0 1px 3px rgba(0,0,0,0.1);
+            --radius: 12px;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            height: 100dvh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* ---- Header ---- */
+        header {
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: 16px 24px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            box-shadow: var(--shadow);
+            flex-shrink: 0;
+        }
+        header .logo {
+            width: 36px; height: 36px;
+            background: var(--primary);
+            border-radius: 10px;
+            display: flex; align-items: center; justify-content: center;
+            color: white; font-weight: 700; font-size: 18px;
+        }
+        header h1 { font-size: 18px; font-weight: 600; }
+        header .subtitle { font-size: 13px; color: var(--text-muted); }
+
+        /* ---- State badge ---- */
+        #state-badge {
+            margin-left: auto;
+            font-size: 12px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: #e0f2fe;
+            color: #0369a1;
+            font-weight: 500;
+            white-space: nowrap;
+        }
+
+        /* ---- Chat area ---- */
+        #chat-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .message {
+            max-width: 75%;
+            padding: 12px 16px;
+            border-radius: var(--radius);
+            line-height: 1.5;
+            font-size: 15px;
+            animation: fadeIn 0.25s ease;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+        .message.assistant {
+            align-self: flex-start;
+            background: var(--assistant-bg);
+            color: var(--text);
+            border-bottom-left-radius: 4px;
+        }
+        .message.user {
+            align-self: flex-end;
+            background: var(--user-bg);
+            color: var(--user-text);
+            border-bottom-right-radius: 4px;
+        }
+        .message.system {
+            align-self: center;
+            background: #fef3c7;
+            color: #92400e;
+            font-size: 13px;
+            border-radius: 8px;
+            text-align: center;
+        }
+
+        .typing-indicator {
+            align-self: flex-start;
+            padding: 12px 16px;
+            background: var(--assistant-bg);
+            border-radius: var(--radius);
+            border-bottom-left-radius: 4px;
+            display: none;
+        }
+        .typing-indicator span {
+            display: inline-block;
+            width: 8px; height: 8px;
+            background: var(--text-muted);
+            border-radius: 50%;
+            margin-right: 4px;
+            animation: bounce 1.4s infinite ease-in-out both;
+        }
+        .typing-indicator span:nth-child(1) { animation-delay: 0s; }
+        .typing-indicator span:nth-child(2) { animation-delay: 0.16s; }
+        .typing-indicator span:nth-child(3) { animation-delay: 0.32s; margin-right: 0; }
+        @keyframes bounce {
+            0%, 80%, 100% { transform: scale(0); }
+            40% { transform: scale(1); }
+        }
+
+        /* ---- Input area ---- */
+        #input-area {
+            background: var(--surface);
+            border-top: 1px solid var(--border);
+            padding: 16px 24px;
+            display: flex;
+            gap: 12px;
+            flex-shrink: 0;
+        }
+        #message-input {
+            flex: 1;
+            padding: 12px 16px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            font-size: 15px;
+            font-family: inherit;
+            outline: none;
+            resize: none;
+            min-height: 48px;
+            max-height: 120px;
+            transition: border-color 0.2s;
+        }
+        #message-input:focus { border-color: var(--primary); }
+        #message-input:disabled { background: #f1f5f9; cursor: not-allowed; }
+
+        #send-btn {
+            padding: 12px 20px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: var(--radius);
+            font-size: 15px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background 0.2s;
+            white-space: nowrap;
+        }
+        #send-btn:hover:not(:disabled) { background: var(--primary-hover); }
+        #send-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        /* ---- Start screen ---- */
+        #start-screen {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 20px;
+            padding: 24px;
+        }
+        #start-screen h2 { font-size: 22px; font-weight: 600; }
+        #start-screen p { color: var(--text-muted); font-size: 15px; text-align: center; max-width: 420px; line-height: 1.6; }
+
+        #start-btn {
+            padding: 12px 32px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: var(--radius);
+            font-size: 15px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        #start-btn:hover { background: var(--primary-hover); }
+
+        /* ---- Feedback bar ---- */
+        #feedback-bar {
+            display: none;
+            background: var(--surface);
+            border-top: 1px solid var(--border);
+            padding: 16px 24px;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            flex-shrink: 0;
+        }
+        #feedback-bar span { font-size: 14px; color: var(--text-muted); }
+        .star-btn {
+            background: none; border: none;
+            font-size: 28px; cursor: pointer;
+            color: #cbd5e1; transition: color 0.15s;
+        }
+        .star-btn:hover, .star-btn.active { color: #f59e0b; }
+        #feedback-comment {
+            padding: 8px 12px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 14px;
+            font-family: inherit;
+            outline: none;
+            width: 200px;
+        }
+        #submit-feedback-btn {
+            padding: 8px 16px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            cursor: pointer;
+        }
+
+        /* ---- Responsive ---- */
+        @media (max-width: 600px) {
+            .message { max-width: 90%; }
+            #input-area { padding: 12px 16px; }
+            #chat-container { padding: 16px; }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="logo">E</div>
+        <div>
+            <h1>ElternAnker</h1>
+            <div class="subtitle">Deine Abendlicht-Reflexion</div>
+        </div>
+        <div style="margin-left: auto; display: flex; align-items: center; gap: 8px;">
+            <button id="reset-header-btn" onclick="resetAndRestart()" style="display:none; background: none; border: 1px solid var(--border); border-radius: 8px; padding: 4px 10px; font-size: 12px; color: var(--text-muted); cursor: pointer;" title="Reflexion abbrechen und neu beginnen">↺ Neustart</button>
+            <div id="state-badge" style="display:none;"></div>
+        </div>
+    </header>
+
+    <!-- Start Screen -->
+    <div id="start-screen">
+        <h2>🌙 Abendlicht-Reflexion starten</h2>
+        <p>
+            Nimm dir einen ruhigen Moment, um über deinen Tag mit deinem Kind nachzudenken und wertvolle Impulse für euren Familienalltag zu gewinnen.
+        </p>
+        <button id="start-btn" onclick="startSession()">Reflexion starten</button>
+    </div>
+
+    <!-- Chat Screen (hidden initially) -->
+    <div id="chat-container" style="display:none;"></div>
+
+    <div class="typing-indicator" id="typing" style="display:none;">
+        <span></span><span></span><span></span>
+    </div>
+
+    <div id="input-area" style="display:none;">
+        <textarea id="message-input"
+                  placeholder="Schreibe deine Nachricht …"
+                  rows="1"
+                  onkeydown="handleKeyDown(event)"></textarea>
+        <button id="send-btn" onclick="sendMessage()">Senden</button>
+    </div>
+
+    <!-- Feedback bar (shown when session reaches AwaitingFeedback) -->
+    <div id="feedback-bar">
+        <span>Wie hilfreich war diese Reflexion?</span>
+        <button class="star-btn" onclick="setRating(1)">★</button>
+        <button class="star-btn" onclick="setRating(2)">★</button>
+        <button class="star-btn" onclick="setRating(3)">★</button>
+        <button class="star-btn" onclick="setRating(4)">★</button>
+        <button class="star-btn" onclick="setRating(5)">★</button>
+        <input type="text" id="feedback-comment" placeholder="Kommentar (optional)">
+        <button id="submit-feedback-btn" onclick="submitFeedback()">Absenden</button>
+    </div>
+
+    <script>
+        // ---- State ----
+        const API_BASE = '/api/sessions';
+        const STORAGE_KEY = 'elternanker_session';
+        let sessionId = null;
+        let currentState = null;
+        let conversationMessages = [];
+        let currentRating = 0;
+
+        // ---- DOM refs ----
+        const startScreen      = document.getElementById('start-screen');
+        const chatContainer    = document.getElementById('chat-container');
+        const inputArea        = document.getElementById('input-area');
+        const messageInput     = document.getElementById('message-input');
+        const sendBtn          = document.getElementById('send-btn');
+        const typingIndicator  = document.getElementById('typing');
+        const stateBadge       = document.getElementById('state-badge');
+        const feedbackBar      = document.getElementById('feedback-bar');
+        const resetHeaderBtn   = document.getElementById('reset-header-btn');
+
+        // ---- State labels ----
+        const stateLabels = {
+            'CollectingContext': '📝 Kontext sammeln',
+            'HypothesisFallback': '🔍 Hypothese',
+            'DeliveringImpulse': '💡 Impuls',
+            'AwaitingFeedback': '⭐ Feedback'
+        };
+
+        // ---- Storage Helpers ----
+        function saveSessionState() {
+            if (!sessionId) return;
+            sessionStorage.setItem(STORAGE_KEY, JSON.stringify({
+                sessionId,
+                state: currentState,
+                messages: conversationMessages
+            }));
+        }
+
+        function clearSessionState() {
+            sessionStorage.removeItem(STORAGE_KEY);
+            sessionId = null;
+            currentState = null;
+            conversationMessages = [];
+        }
+
+        function resetAndRestart() {
+            clearSessionState();
+            location.reload();
+        }
+
+        function restoreSessionIfAvailable() {
+            try {
+                const raw = sessionStorage.getItem(STORAGE_KEY);
+                if (!raw) return;
+                const saved = JSON.parse(raw);
+                if (!saved || !saved.sessionId) return;
+
+                sessionId = saved.sessionId;
+                currentState = saved.state || 'CollectingContext';
+                conversationMessages = saved.messages || [];
+
+                startScreen.style.display = 'none';
+                chatContainer.style.display = 'flex';
+                resetHeaderBtn.style.display = 'inline-block';
+                updateStateBadge(currentState);
+
+                chatContainer.querySelectorAll('.message, #restart-container').forEach(el => el.remove());
+                for (const msg of conversationMessages) {
+                    appendMessageDOM(msg.role, msg.text);
+                }
+
+                if (currentState === 'AwaitingFeedback') {
+                    inputArea.style.display = 'none';
+                    feedbackBar.style.display = 'flex';
+                } else {
+                    inputArea.style.display = 'flex';
+                    messageInput.focus();
+                }
+            } catch (err) {
+                console.warn('Session restore failed:', err);
+                clearSessionState();
+            }
+        }
+
+        // ---- Start Session ----
+        async function startSession() {
+            try {
+                const res = await fetch(`${API_BASE}/start`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ childId: null })
+                });
+
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+                const data = await res.json();
+                sessionId = data.sessionId;
+                currentState = data.state;
+                conversationMessages = [];
+
+                // Switch to chat view
+                startScreen.style.display = 'none';
+                chatContainer.style.display = 'flex';
+                inputArea.style.display = 'flex';
+                resetHeaderBtn.style.display = 'inline-block';
+
+                updateStateBadge(currentState);
+                appendMessage('assistant', data.welcomeMessage);
+                messageInput.focus();
+            } catch (err) {
+                alert(`Fehler beim Starten der Session: ${err.message}`);
+            }
+        }
+
+        // ---- Send Message ----
+        async function sendMessage() {
+            const text = messageInput.value.trim();
+            if (!text || !sessionId) return;
+
+            appendMessage('user', text);
+            messageInput.value = '';
+            messageInput.style.height = 'auto';
+            setInputEnabled(false);
+            showTyping(true);
+
+            try {
+                const res = await fetch(`${API_BASE}/${sessionId}/chat`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: text })
+                });
+
+                if (res.status === 404) {
+                    const err = await res.json().catch(() => ({}));
+                    appendMessage('system', `⚠️ Die Sitzung wurde auf dem Server nicht gefunden (${err.message || 'ID unbekannt'}). Dies passiert meist nach einem Server-Neustart.`);
+                    inputArea.style.display = 'none';
+                    showRestartOption('Sitzung abgelaufen – Neue Reflexion starten');
+                    return;
+                }
+
+                if (!res.ok) {
+                    const err = await res.json().catch(() => ({}));
+                    throw new Error(err.message || `HTTP ${res.status}`);
+                }
+
+                const data = await res.json();
+                currentState = data.state;
+                updateStateBadge(currentState);
+                appendMessage('assistant', data.assistantMessage);
+
+                // Show feedback bar when session reaches AwaitingFeedback
+                if (data.state === 'AwaitingFeedback') {
+                    inputArea.style.display = 'none';
+                    feedbackBar.style.display = 'flex';
+                }
+            } catch (err) {
+                appendMessage('system', `⚠️ Fehler: ${err.message}`);
+                showRestartOption('Erneut versuchen / Neue Sitzung');
+            } finally {
+                showTyping(false);
+                setInputEnabled(true);
+                messageInput.focus();
+            }
+        }
+
+        // ---- Feedback ----
+        function setRating(r) {
+            currentRating = r;
+            document.querySelectorAll('.star-btn').forEach((btn, i) => {
+                btn.classList.toggle('active', i < r);
+            });
+        }
+
+        async function submitFeedback() {
+            if (currentRating === 0) {
+                alert('Bitte wähle eine Bewertung (1–5 Sterne).');
+                return;
+            }
+
+            const comment = document.getElementById('feedback-comment').value.trim() || null;
+
+            try {
+                const res = await fetch(`${API_BASE}/${sessionId}/feedback`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ rating: currentRating, comment })
+                });
+
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+                const data = await res.json();
+                feedbackBar.style.display = 'none';
+                clearSessionState();
+                appendMessage('system', `✅ ${data.message}`, false);
+                showRestartOption('🌙 Neue Reflexion starten');
+            } catch (err) {
+                alert(`Fehler beim Senden des Feedbacks: ${err.message}`);
+            }
+        }
+
+        // ---- Helpers ----
+        function appendMessageDOM(role, text) {
+            const div = document.createElement('div');
+            div.className = `message ${role}`;
+            div.textContent = text;
+            chatContainer.appendChild(div);
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+
+        function appendMessage(role, text, save = true) {
+            appendMessageDOM(role, text);
+            if (save) {
+                conversationMessages.push({ role, text });
+                saveSessionState();
+            }
+        }
+
+        function showRestartOption(label) {
+            const existing = document.getElementById('restart-container');
+            if (existing) existing.remove();
+
+            const restartContainer = document.createElement('div');
+            restartContainer.id = 'restart-container';
+            restartContainer.style.cssText = 'text-align: center; margin-top: 16px; margin-bottom: 8px;';
+            restartContainer.innerHTML = `<button onclick="resetAndRestart()" style="
+                padding: 10px 24px; background: var(--primary); color: white;
+                border: none; border-radius: var(--radius); font-size: 14px;
+                font-weight: 500; cursor: pointer; box-shadow: var(--shadow);">
+                ${label}
+            </button>`;
+            chatContainer.appendChild(restartContainer);
+            chatContainer.scrollTop = chatContainer.scrollHeight;
+        }
+
+        function updateStateBadge(state) {
+            stateBadge.style.display = 'inline-block';
+            stateBadge.textContent = stateLabels[state] || state;
+        }
+
+        function showTyping(show) {
+            typingIndicator.style.display = show ? 'block' : 'none';
+            if (show) {
+                chatContainer.appendChild(typingIndicator);
+                chatContainer.scrollTop = chatContainer.scrollHeight;
+            }
+        }
+
+        function setInputEnabled(enabled) {
+            messageInput.disabled = !enabled;
+            sendBtn.disabled = !enabled;
+        }
+
+        function handleKeyDown(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage();
+            }
+        }
+
+        // Auto-resize textarea
+        messageInput.addEventListener('input', () => {
+            messageInput.style.height = 'auto';
+            messageInput.style.height = Math.min(messageInput.scrollHeight, 120) + 'px';
+        });
+
+        // Initialize on page load
+        restoreSessionIfAvailable();
+    </script>
+</body>
+</html>

@@ -18,7 +18,7 @@ public sealed class ChatEndpointTests(WebApplicationFactory<Program> factory)
     public async Task Post_Chat_WithValidSession_ReturnsOkAndTransitionsState()
     {
         // Arrange - start session
-        HttpResponseMessage startResponse = await _client.PostAsJsonAsync("/api/sessions/start", new StartSessionRequest(null, null));
+        HttpResponseMessage startResponse = await _client.PostAsJsonAsync("/api/sessions/start", new StartSessionRequest());
         startResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
         StartSessionResponse? startBody = await startResponse.Content.ReadFromJsonAsync<StartSessionResponse>();
         startBody.ShouldNotBeNull();

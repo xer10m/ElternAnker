@@ -20,9 +20,9 @@ Das Aspire-Dashboard öffnet sich im Browser mit:
 - Health-Checks & Metriken
 - Direkter Link zur API-Dokumentation
 
-### Interaktive API-Dokumentation (Scalar UI)
-Im `Development`-Modus ist die moderne **Scalar API-Referenz** verfügbar:
-- **Scalar UI**: `http://localhost:<port>/scalar/v1`
+### 💬 Chat-Interface & Interaktive API-Dokumentation
+- **Chat-Interface ("Abendlicht-Reflexion")**: `http://localhost:<port>/` (Single-Page Web-Interface zum direkten Testen)
+- **Scalar API-Referenz**: `http://localhost:<port>/scalar/v1` (im `Development`-Modus)
 - **OpenAPI Spezifikation**: `http://localhost:<port>/openapi/v1.json`
 
 ---
@@ -63,7 +63,9 @@ ElternAnker/
 │       │       ├── StartSession/     ← POST /api/sessions/start
 │       │       ├── Chat/             ← POST /api/sessions/{id}/chat
 │       │       └── Feedback/         ← POST /api/sessions/{id}/feedback
-│       └── Infrastructure/           ← API-spezifische DI-Extensions
+│       ├── Infrastructure/           ← API-spezifische DI-Extensions
+│       ├── wwwroot/                  ← Statisches Web-Chat-Interface (Single-Page-Application)
+│       └── Program.cs
 ├── tests/
 │   └── ElternAnker.Api.Tests/        ← xUnit + Shouldly Integrationstests
 │       └── Features/                 ← Test-Slices spiegeln API-Features

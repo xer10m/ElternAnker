@@ -17,7 +17,7 @@ public sealed class FeedbackEndpointTests(WebApplicationFactory<Program> factory
     public async Task Post_Feedback_WithValidSession_ReturnsOkAndFinalizesState()
     {
         // Arrange
-        HttpResponseMessage startResponse = await _client.PostAsJsonAsync("/api/sessions/start", new StartSessionRequest(null, null));
+        HttpResponseMessage startResponse = await _client.PostAsJsonAsync("/api/sessions/start", new StartSessionRequest());
         StartSessionResponse? startBody = await startResponse.Content.ReadFromJsonAsync<StartSessionResponse>();
         startBody.ShouldNotBeNull();
 

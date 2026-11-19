@@ -97,6 +97,7 @@ ElternAnker/
 │       ├── Infrastructure/
 │       │   └── Extensions/
 │       │       └── ServiceCollectionExtensions.cs
+│       ├── wwwroot/                  ← Statisches Web-Chat-Interface
 │       └── Program.cs
 ├── tests/
 │   └── ElternAnker.Api.Tests/

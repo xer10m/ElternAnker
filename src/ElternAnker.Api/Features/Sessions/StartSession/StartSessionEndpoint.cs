@@ -8,11 +8,11 @@ public static class StartSessionEndpoint
     public static RouteGroupBuilder MapStartSessionEndpoint(this RouteGroupBuilder group)
     {
         group.MapPost("/start", async (
-            StartSessionRequest request,
+            StartSessionRequest? request,
             ICommandHandler<StartSessionCommand, StartSessionResponse> handler,
             CancellationToken ct) =>
         {
-            StartSessionCommand command = new(request.ChildId, request.InitialTopic);
+            StartSessionCommand command = new(request?.ChildId);
             StartSessionResponse response = await handler.HandleAsync(command, ct);
             return Results.Ok(response);
         })
@@ -24,9 +24,9 @@ public static class StartSessionEndpoint
     }
 }
 
-public sealed record StartSessionRequest(Guid? ChildId, string? InitialTopic);
+public sealed record StartSessionRequest(Guid? ChildId = null);
 
-public sealed record StartSessionCommand(Guid? ChildId, string? InitialTopic);
+public sealed record StartSessionCommand(Guid? ChildId = null);
 
 public sealed record StartSessionResponse(
     Guid SessionId,

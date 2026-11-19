@@ -17,7 +17,7 @@ public sealed class StartSessionEndpointTests(WebApplicationFactory<Program> fac
     public async Task Post_StartSession_ReturnsOkWithCollectingContextState()
     {
         // Arrange
-        StartSessionRequest request = new(ChildId: null, InitialTopic: "Abendunruhe");
+        StartSessionRequest request = new(ChildId: null);
 
         // Act
         HttpResponseMessage response = await _client.PostAsJsonAsync("/api/sessions/start", request);
