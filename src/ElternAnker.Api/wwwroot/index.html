@@ -234,6 +234,125 @@
             cursor: pointer;
         }
 
+        /* ---- Chunks Modal ---- */
+        .header-btn {
+            background: none;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 5px 12px;
+            font-size: 13px;
+            color: var(--text);
+            cursor: pointer;
+            transition: background 0.15s, border-color 0.15s;
+            white-space: nowrap;
+        }
+        .header-btn:hover { background: var(--bg); border-color: var(--primary); }
+
+        #chunks-modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.45);
+            z-index: 100;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        #chunks-modal.open { display: flex; }
+
+        .modal-card {
+            background: var(--surface);
+            border-radius: var(--radius);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.18);
+            width: 100%;
+            max-width: 720px;
+            max-height: 88dvh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .modal-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .modal-header h2 { font-size: 17px; font-weight: 600; }
+        .modal-close {
+            background: none; border: none; font-size: 20px;
+            color: var(--text-muted); cursor: pointer; padding: 4px 8px;
+        }
+        .modal-body {
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+        }
+        .chunks-section h3 { font-size: 14px; font-weight: 600; margin-bottom: 8px; color: var(--text); }
+        .upload-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 10px;
+        }
+        #chunk-json-input {
+            width: 100%;
+            min-height: 130px;
+            padding: 10px 12px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+            font-size: 12px;
+            resize: vertical;
+            outline: none;
+        }
+        #chunk-json-input:focus { border-color: var(--primary); }
+        .primary-btn {
+            padding: 8px 16px;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+        }
+        .primary-btn:hover { background: var(--primary-hover); }
+        #chunk-upload-status {
+            font-size: 13px;
+            margin-top: 6px;
+            min-height: 18px;
+        }
+        #chunk-upload-status.ok { color: #15803d; }
+        #chunk-upload-status.err { color: #b91c1c; }
+
+        .chunk-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 240px;
+            overflow-y: auto;
+        }
+        .chunk-item {
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 10px 12px;
+            background: var(--bg);
+            font-size: 13px;
+        }
+        .chunk-item-head {
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+        .chunk-meta { font-size: 11px; color: var(--text-muted); font-weight: 400; }
+        .chunk-desc { color: var(--text-muted); font-size: 12px; line-height: 1.4; }
+
         /* ---- Responsive ---- */
         @media (max-width: 600px) {
             .message { max-width: 90%; }
@@ -251,6 +370,7 @@
             <div class="subtitle">Deine Abendlicht-Reflexion</div>
         </div>
         <div style="margin-left: auto; display: flex; align-items: center; gap: 8px;">
+            <button id="chunks-header-btn" class="header-btn" onclick="openChunksModal()" title="Wissensbasis anzeigen und Chunks hochladen">📚 Wissensbasis</button>
             <button id="reset-header-btn" onclick="resetAndRestart()" style="display:none; background: none; border: 1px solid var(--border); border-radius: 8px; padding: 4px 10px; font-size: 12px; color: var(--text-muted); cursor: pointer;" title="Reflexion abbrechen und neu beginnen">↺ Neustart</button>
             <div id="state-badge" style="display:none;"></div>
         </div>
@@ -290,6 +410,31 @@
         <button class="star-btn" onclick="setRating(5)">★</button>
         <input type="text" id="feedback-comment" placeholder="Kommentar (optional)">
         <button id="submit-feedback-btn" onclick="submitFeedback()">Absenden</button>
+    </div>
+
+    <!-- Chunks / Knowledge Base Modal -->
+    <div id="chunks-modal" onclick="if (event.target === this) closeChunksModal()">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h2>📚 Wissensbasis (Chunks)</h2>
+                <button class="modal-close" onclick="closeChunksModal()" aria-label="Schließen">×</button>
+            </div>
+            <div class="modal-body">
+                <div class="chunks-section">
+                    <h3>Chunks hochladen (Einzel-Objekt oder JSON-Array)</h3>
+                    <div class="upload-row">
+                        <input type="file" id="chunk-file-input" accept=".json,application/json" onchange="handleChunkFileSelect(event)">
+                        <button class="primary-btn" onclick="uploadChunksFromTextarea()">JSON hochladen</button>
+                    </div>
+                    <textarea id="chunk-json-input" placeholder='{"id":"chunk-01","topic":"...","ageRange":"2-5","coreConcept":"...","reframingPerspective":"...","actionableIdeas":["..."],"reflectionQuestion":"..."}'></textarea>
+                    <div id="chunk-upload-status"></div>
+                </div>
+                <div class="chunks-section">
+                    <h3 id="chunks-list-title">Geladene Chunks (0)</h3>
+                    <div id="chunks-list" class="chunk-list"></div>
+                </div>
+            </div>
+        </div>
     </div>
 
     <script>
@@ -434,7 +579,7 @@
 
                 if (!res.ok) {
                     const err = await res.json().catch(() => ({}));
-                    throw new Error(err.message || `HTTP ${res.status}`);
+                    throw new Error(err.detail || err.title || err.message || `HTTP ${res.status}`);
                 }
 
                 const data = await res.json();
@@ -556,6 +701,129 @@
             messageInput.style.height = 'auto';
             messageInput.style.height = Math.min(messageInput.scrollHeight, 120) + 'px';
         });
+
+        // ---- Chunks / Knowledge Base ----
+        const CHUNKS_API = '/api/chunks';
+        const chunksModal = document.getElementById('chunks-modal');
+        const chunksList = document.getElementById('chunks-list');
+        const chunksListTitle = document.getElementById('chunks-list-title');
+        const chunkJsonInput = document.getElementById('chunk-json-input');
+        const chunkUploadStatus = document.getElementById('chunk-upload-status');
+
+        function openChunksModal() {
+            chunksModal.classList.add('open');
+            setChunkStatus('', '');
+            loadChunks();
+        }
+
+        function closeChunksModal() {
+            chunksModal.classList.remove('open');
+        }
+
+        function setChunkStatus(message, type) {
+            chunkUploadStatus.textContent = message;
+            chunkUploadStatus.className = type || '';
+        }
+
+        async function loadChunks() {
+            try {
+                const res = await fetch(CHUNKS_API);
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const chunks = await res.json();
+
+                chunksListTitle.textContent = `Geladene Chunks (${chunks.length})`;
+                chunksList.innerHTML = '';
+
+                if (chunks.length === 0) {
+                    const empty = document.createElement('div');
+                    empty.className = 'chunk-desc';
+                    empty.textContent = 'Noch keine Chunks persistiert. Lade oben eine JSON-Datei oder ein JSON-Snippet hoch.';
+                    chunksList.appendChild(empty);
+                    return;
+                }
+
+                for (const c of chunks) {
+                    const item = document.createElement('div');
+                    item.className = 'chunk-item';
+
+                    const head = document.createElement('div');
+                    head.className = 'chunk-item-head';
+                    const title = document.createElement('span');
+                    title.textContent = c.topic;
+                    const meta = document.createElement('span');
+                    meta.className = 'chunk-meta';
+                    meta.textContent = `${c.id} · Alter ${c.ageRange}`;
+                    head.appendChild(title);
+                    head.appendChild(meta);
+
+                    const desc = document.createElement('div');
+                    desc.className = 'chunk-desc';
+                    desc.textContent = c.reframingPerspective;
+
+                    item.appendChild(head);
+                    item.appendChild(desc);
+                    chunksList.appendChild(item);
+                }
+            } catch (err) {
+                setChunkStatus(`Fehler beim Laden der Chunks: ${err.message}`, 'err');
+            }
+        }
+
+        async function handleChunkFileSelect(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            try {
+                const text = await file.text();
+                chunkJsonInput.value = text;
+                await uploadChunksPayload(text);
+            } catch (err) {
+                setChunkStatus(`Datei konnte nicht gelesen werden: ${err.message}`, 'err');
+            } finally {
+                event.target.value = '';
+            }
+        }
+
+        async function uploadChunksFromTextarea() {
+            await uploadChunksPayload(chunkJsonInput.value);
+        }
+
+        async function uploadChunksPayload(rawJson) {
+            const trimmed = rawJson.trim();
+            if (!trimmed) {
+                setChunkStatus('Bitte JSON eingeben oder eine Datei auswählen.', 'err');
+                return;
+            }
+
+            let parsed;
+            try {
+                parsed = JSON.parse(trimmed);
+            } catch (err) {
+                setChunkStatus(`Ungültiges JSON: ${err.message}`, 'err');
+                return;
+            }
+
+            const isBatch = Array.isArray(parsed);
+            const url = isBatch ? `${CHUNKS_API}/batch` : CHUNKS_API;
+
+            try {
+                const res = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(parsed)
+                });
+
+                if (!res.ok) {
+                    const err = await res.json().catch(() => ({}));
+                    throw new Error(err.detail || err.title || err.message || `HTTP ${res.status}`);
+                }
+
+                const count = isBatch ? parsed.length : 1;
+                setChunkStatus(`✅ ${count} Chunk(s) erfolgreich gespeichert.`, 'ok');
+                await loadChunks();
+            } catch (err) {
+                setChunkStatus(`Upload fehlgeschlagen: ${err.message}`, 'err');
+            }
+        }
 
         // Initialize on page load
         restoreSessionIfAvailable();

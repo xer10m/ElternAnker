@@ -1,0 +1,62 @@
+[
+  {
+    "id": "chunk-autonomy-01",
+    "topic": "Autonomiephase & Anziehen",
+    "ageRange": "2-5",
+    "coreConcept": "Bedürfnis nach Selbstwirksamkeit und Wahlfreiheit bei Übergängen.",
+    "reframingPerspective": "Das Kind trotzt nicht gegen die Eltern, sondern übt eigenständiges Entscheiden.",
+    "actionableIdeas": [
+      "Zwei vorselektierte Optionen zur Wahl stellen ('Roter oder blauer Pullover?')",
+      "Spielerischen Wettbewerb einführen ('Schaffst du es, bevor die Sanduhr abläuft?')"
+    ],
+    "reflectionQuestion": "Welche kleinen Entscheidungen könnte dein Kind morgen früh selbst treffen?"
+  },
+  {
+    "id": "chunk-bedtime-01",
+    "topic": "Schlafbegleitung & Abendunruhe",
+    "ageRange": "1-6",
+    "coreConcept": "Trennungsangst und sensorische Überreizung nach fordernden Tagen.",
+    "reframingPerspective": "Einschlafschwierigkeiten sind oft der Versuch, Nähe und Bindung nachzuholen.",
+    "actionableIdeas": [
+      "5 Minuten ungeteilte Kuschelzeit ohne Smartphone vor dem Einschlafen",
+      "Sanfter Rückblick: 'Was war heute dein schönster und dein schwerster Moment?'"
+    ],
+    "reflectionQuestion": "Was bräuchte dein Kind heute Abend am meisten, um innerlich zur Ruhe zu kommen?"
+  },
+  {
+    "id": "chunk-emotional-regulation-01",
+    "topic": "Gefühlsausbrüche & Wut",
+    "ageRange": "3-8",
+    "coreConcept": "Unreife des präfrontalen Kortex; Ko-Regulation statt Belehrung im Wutanfall.",
+    "reframingPerspective": "Ein Wutanfall ist keine Manipulation, sondern ein überflutetes Nervensystem.",
+    "actionableIdeas": [
+      "Präsenz anbieten ohne viele Worte ('Ich bin hier bei dir')",
+      "Körperliche Erdung anbieten (ruhiges Durchatmen vorleben, Hand auf den Rücken)"
+    ],
+    "reflectionQuestion": "Was hat die Situation in dir selbst ausgelöst, bevor du reagiert hast?"
+  },
+  {
+    "id": "chunk-siblings-01",
+    "topic": "Geschwisterstreit & Teilen",
+    "ageRange": "3-9",
+    "coreConcept": "Allparteiliche Begleitung statt Schiedsrichterrolle; jedes Kind sucht Gesehenwerden.",
+    "reframingPerspective": "Streit unter Geschwistern ist ein wichtiges soziales Übungsfeld für Grenzen und Kompromisse.",
+    "actionableIdeas": [
+      "Gefühle beider Kinder laut übersetzen, ohne Schuld zuzuweisen",
+      "Gemeinsam nach einer Lösung fragen: 'Ihr wollt beide das Auto – welche Idee habt ihr?'"
+    ],
+    "reflectionQuestion": "Wie verändert sich die Dynamik, wenn du erst beschreibst, was du siehst, statt sofort zu schlichten?"
+  },
+  {
+    "id": "chunk-toothbrushing-01",
+    "topic": "Zähneputzen ohne Tränen",
+    "ageRange": "2-5",
+    "coreConcept": "Spielerische Kooperation und Kontrollgefühl bei körpernahen Routinen.",
+    "reframingPerspective": "Widerstand beim Zähneputzen entsteht oft durch Müdigkeit und das Gefühl von Fremdbestimmung.",
+    "actionableIdeas": [
+      "Kleine Zahnmonster mit der Zahnbürste suchen und wegjagen",
+      "Rollentausch: Zuerst darf das Kind dem Kuscheltier oder den Eltern die Zähne putzen"
+    ],
+    "reflectionQuestion": "Wo könnte dein Kind heute Abend beim Zähneputzen ein kleines Stück Kontrolle behalten?"
+  }
+]

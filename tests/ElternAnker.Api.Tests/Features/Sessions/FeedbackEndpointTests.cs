@@ -2,14 +2,13 @@ using System.Net;
 using System.Net.Http.Json;
 using ElternAnker.Api.Features.Sessions.Feedback;
 using ElternAnker.Api.Features.Sessions.StartSession;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Shouldly;
 using Xunit;
 
 namespace ElternAnker.Api.Tests.Features.Sessions;
 
-public sealed class FeedbackEndpointTests(WebApplicationFactory<Program> factory)
-    : IClassFixture<WebApplicationFactory<Program>>
+public sealed class FeedbackEndpointTests(ElternAnkerApiFactory factory)
+    : IClassFixture<ElternAnkerApiFactory>
 {
     private readonly HttpClient _client = factory.CreateClient();
 

@@ -21,7 +21,7 @@ Das Aspire-Dashboard öffnet sich im Browser mit:
 - Direkter Link zur API-Dokumentation
 
 ### 💬 Chat-Interface & Interaktive API-Dokumentation
-- **Chat-Interface ("Abendlicht-Reflexion")**: `http://localhost:<port>/` (Single-Page Web-Interface zum direkten Testen)
+- **Chat-Interface ("Abendlicht-Reflexion")**: `http://localhost:<port>/` (Single-Page Web-Interface inkl. **„📚 Wissensbasis“**-Modal zum Hochladen eigener Chunks; Beispieldatei unter `docs/examples/sample-chunks.json`)
 - **Scalar API-Referenz**: `http://localhost:<port>/scalar/v1` (im `Development`-Modus)
 - **OpenAPI Spezifikation**: `http://localhost:<port>/openapi/v1.json`
 
@@ -57,6 +57,9 @@ ElternAnker/
 │   ├── ElternAnker.Infrastructure/   ← Domain-Modelle, AI-Abstraktionen & Stubs (VectorStore, StateMachine, Storage)
 │   └── ElternAnker.Api/              ← Minimal-API mit Vertical Slice Architecture
 │       ├── Features/
+│       │   ├── Chunks/               ← Feature: Wissensbasis (lokale JSON-Persistenz unter data/chunks/)
+│       │   │   ├── UploadChunks/     ← POST /api/chunks, POST /api/chunks/batch
+│       │   │   └── GetChunks/        ← GET /api/chunks
 │       │   ├── Health/               ← Feature: Detail-Healthcheck
 │       │   ├── Ping/                 ← Feature: Referenz-Slice (Endpoint + Handler)
 │       │   └── Sessions/             ← Feature: AI Parenting Reflection Coach ("Abendlicht")
@@ -71,6 +74,7 @@ ElternAnker/
 │       └── Features/                 ← Test-Slices spiegeln API-Features
 ├── docs/
 │   ├── adr/                          ← Architectural Decision Records
+│   ├── examples/                     ← Beispiel-Chunks (sample-chunks.json)
 │   └── CONTRIBUTING.md               ← Entwickler-Leitfaden
 ├── AGENTS.md                         ← KI-Agenten-Kontext & Coding-Regeln
 ├── Directory.Build.props             ← Zentrale Compiler- & Analyzer-Einstellungen

@@ -1,14 +1,13 @@
 using System.Net;
 using System.Net.Http.Json;
 using ElternAnker.Api.Features.Ping;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Shouldly;
 using Xunit;
 
 namespace ElternAnker.Api.Tests.Features.Ping;
 
-public sealed class PingEndpointTests(WebApplicationFactory<Program> factory)
-    : IClassFixture<WebApplicationFactory<Program>>
+public sealed class PingEndpointTests(ElternAnkerApiFactory factory)
+    : IClassFixture<ElternAnkerApiFactory>
 {
     private readonly HttpClient _client = factory.CreateClient();
 

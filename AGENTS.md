@@ -48,6 +48,8 @@ make format
 5. **Records für DTOs & Responses** – Verwende `sealed record` für alle Request/Response-Objekte.
 6. **Private Felder mit `_`-Präfix** – `private readonly IFoo _foo;` (erzwungen per Naming Rule).
 7. **Keine magischen Strings** – Konstanten oder `nameof()` verwenden; niemals rohe String-Literale für Routing, Claims oder Config-Keys.
+8. **Minimal APIs mit `TypedResults` & `ProblemDetails`** – Nutze `TypedResults` mit Union-Rückgabetypen (z. B. `Results<Ok<T>, ProblemHttpResult>`) statt `Results.*` + `.ProducesProblem(...)` mit anonymen Objekten, damit OpenAPI-Schema und Laufzeit-Antwort (RFC 9457) übereinstimmen.
+9. **Options-Pattern, `GeneratedRegex` & `LoggerMessage`** – Konfiguration typisiert über `IOptions<T>` + `.BindConfiguration(...).ValidateOnStart()` binden; compile-time bekannte Regexes über `[GeneratedRegex(..., matchTimeoutMilliseconds: 100)]` und Logs über `[LoggerMessage]` definieren.
 
 ---
 
@@ -63,6 +65,14 @@ make format
 - **ADR für architektonische Entscheidungen**: Leg unter `docs/adr/` eine neue ADR-Datei an (Vorlage: `docs/adr/0000-adr-template.md`).
 - **Aspire AppHost**: Neue Backend-Services in `src/ElternAnker.AppHost/AppHost.cs` via `builder.AddProject<Projects.XYZ>("name")` registrieren.
 - **ServiceDefaults**: Jeder neue Service ruft `builder.AddServiceDefaults()` in `Program.cs` auf, um Observability (OTLP, Health-Checks, Service-Discovery) zu erhalten.
+
+---
+
+## Development & Testing Workflow
+
+- **TDD-Zyklus (Red → Green → Refactor)**: Bei neuen Features oder Bugfixes zuerst Tests schreiben und prüfen, dass sie rot sind; dann minimal implementieren bis sie grün sind; abschließend Code und Tests kritisch auf YAGNI und Redundanz prüfen und überflüssige Endpunkte/Handler/Tests wieder entfernen.
+- **Isolierte Integrationstests**: Immer `ElternAnkerApiFactory` (statt roher `WebApplicationFactory<Program>`) verwenden, damit dateibasierte Speicher in isolierten Temp-Verzeichnissen laufen.
+- **RAG- & Retrieval-Tests mit Distraktoren**: Jeder Retrieval-Test muss neben dem Ziel-Chunk mindestens einen unpassenden Distraktor-Chunk enthalten, damit ein Fallback kein fehlerhaftes Matching verdeckt.
 
 ---
 
@@ -85,6 +95,10 @@ ElternAnker/
 │   │   └── Extensions/
 │   └── ElternAnker.Api/
 │       ├── Features/
+│       │   ├── Chunks/
+│       │   │   ├── UploadChunks/
+│       │   │   ├── GetChunks/
+│       │   │   └── ChunksEndpoints.cs
 │       │   ├── Health/
 │       │   │   └── HealthEndpoint.cs
 │       │   ├── Ping/
@@ -101,7 +115,12 @@ ElternAnker/
 │       └── Program.cs
 ├── tests/
 │   └── ElternAnker.Api.Tests/
+│       ├── ElternAnkerApiFactory.cs
+│       ├── Infrastructure/
+│       │   └── FilePedagogyVectorStoreTests.cs
 │       └── Features/
+│           ├── Chunks/
+│           │   └── UploadChunksEndpointTests.cs
 │           ├── Health/
 │           │   └── HealthEndpointTests.cs
 │           ├── Ping/
@@ -109,11 +128,14 @@ ElternAnker/
 │           └── Sessions/
 │               ├── StartSessionEndpointTests.cs
 │               ├── ChatEndpointTests.cs
+│               ├── ChunkRetrievalChatTests.cs
 │               ├── FeedbackEndpointTests.cs
 │               └── DialogStateMachineTests.cs
 ├── docs/
-│   └── adr/
-│       └── 0000-adr-template.md
+│   ├── adr/
+│   │   └── 0000-adr-template.md
+│   └── examples/
+│       └── sample-chunks.json
 ├── AGENTS.md
 ├── .editorconfig
 ├── .gitattributes

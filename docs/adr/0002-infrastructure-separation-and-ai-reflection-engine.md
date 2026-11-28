@@ -23,7 +23,7 @@ Die initiale Ablage dieser Komponenten unter `src/ElternAnker.Api/Infrastructure
 Wir lagern die technischen Adapter, Abstraktionen und Domänenmodelle in ein eigenständiges Projekt `src/ElternAnker.Infrastructure/` aus:
 - **`Domain/`**: Domänenentitäten (`ReflectionSession`, `ChildProfile`, `PedagogyChunk`, `ChatMessage`, `SessionState`).
 - **`Abstractions/`**: Zentrale Schnittstellen (`IPedagogyVectorStore`, `IDialogStateMachine`, `IRagEngine`, `ISessionStore`, `ICommandHandler`, `IQueryHandler`).
-- **Adapter & Stubs**: In-Memory-Implementierungen (`InMemoryVectorStore`, `StubRagEngine`, `DialogStateMachine`, `InMemorySessionStore`).
+- **Adapter & Stubs**: Einfache Implementierungen (`FilePedagogyVectorStore` – dateibasierte JSON-Persistenz unter `data/chunks/`, `StubRagEngine`, `DialogStateMachine`, `InMemorySessionStore`).
 - **DI-Bootstrap**: `AddInfrastructureServices()` zur Kapselung der Registrierungen.
 
 ### 2. Entschlacktes Web-API-Projekt `ElternAnker.Api`

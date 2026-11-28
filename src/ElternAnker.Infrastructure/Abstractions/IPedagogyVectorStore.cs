@@ -9,5 +9,16 @@ public interface IPedagogyVectorStore
         int ageYears,
         int limit = 3,
         CancellationToken cancellationToken = default);
+
+    public Task AddOrUpdateAsync(
+        PedagogyChunk chunk,
+        CancellationToken cancellationToken = default);
+
+    public Task AddOrUpdateBatchAsync(
+        IEnumerable<PedagogyChunk> chunks,
+        CancellationToken cancellationToken = default);
+
+    public Task<IReadOnlyList<PedagogyChunk>> GetAllAsync(
+        CancellationToken cancellationToken = default);
 }
 

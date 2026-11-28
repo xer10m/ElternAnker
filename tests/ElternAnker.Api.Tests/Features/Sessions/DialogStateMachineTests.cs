@@ -8,9 +8,23 @@ using Xunit;
 
 namespace ElternAnker.Api.Tests.Features.Sessions;
 
-public sealed class DialogStateMachineTests
+public sealed class DialogStateMachineTests : IDisposable
 {
-    private readonly DialogStateMachine _sut = new(new InMemoryVectorStore(), new StubRagEngine());
+    private readonly string _storageDirectory =
+        Path.Combine(Path.GetTempPath(), "ElternAnkerTests", Guid.NewGuid().ToString("N"));
+
+    private readonly DialogStateMachine _sut;
+
+    public DialogStateMachineTests() =>
+        _sut = new(new FilePedagogyVectorStore(_storageDirectory), new StubRagEngine());
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_storageDirectory))
+        {
+            Directory.Delete(_storageDirectory, recursive: true);
+        }
+    }
 
     [Fact]
     public async Task ProcessTurnAsync_CyclesThroughStatesProperly()

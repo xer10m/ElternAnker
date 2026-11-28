@@ -3,14 +3,13 @@ using System.Net.Http.Json;
 using ElternAnker.Api.Features.Sessions.Chat;
 using ElternAnker.Api.Features.Sessions.StartSession;
 using ElternAnker.Infrastructure.Domain;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Shouldly;
 using Xunit;
 
 namespace ElternAnker.Api.Tests.Features.Sessions;
 
-public sealed class ChatEndpointTests(WebApplicationFactory<Program> factory)
-    : IClassFixture<WebApplicationFactory<Program>>
+public sealed class ChatEndpointTests(ElternAnkerApiFactory factory)
+    : IClassFixture<ElternAnkerApiFactory>
 {
     private readonly HttpClient _client = factory.CreateClient();
 

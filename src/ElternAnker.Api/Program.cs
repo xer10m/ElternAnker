@@ -1,3 +1,4 @@
+using ElternAnker.Api.Features.Chunks;
 using ElternAnker.Api.Features.Health;
 using ElternAnker.Api.Features.Ping;
 using ElternAnker.Api.Features.Sessions;
@@ -34,6 +35,7 @@ if (app.Environment.IsDevelopment())
 app.MapPingEndpoints();
 app.MapHealthEndpoints();
 app.MapSessionsEndpoints();
+app.MapChunksEndpoints();
 
 await app.RunAsync();
 

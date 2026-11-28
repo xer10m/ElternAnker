@@ -68,3 +68,7 @@ CodeCoverage/
 *.VisualState.xml
 TestResult.xml
 nunit-*.xml
+
+# Local runtime chunk storage
+src/ElternAnker.Api/data/
+

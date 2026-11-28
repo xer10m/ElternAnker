@@ -1,12 +1,11 @@
 using System.Net;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Shouldly;
 using Xunit;
 
 namespace ElternAnker.Api.Tests.Features.Health;
 
-public sealed class HealthEndpointTests(WebApplicationFactory<Program> factory)
-    : IClassFixture<WebApplicationFactory<Program>>
+public sealed class HealthEndpointTests(ElternAnkerApiFactory factory)
+    : IClassFixture<ElternAnkerApiFactory>
 {
     private readonly HttpClient _client = factory.CreateClient();
 
