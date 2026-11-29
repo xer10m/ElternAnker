@@ -5,5 +5,8 @@ public sealed record ReflectionSession(
     Guid ChildId,
     SessionState CurrentState,
     List<ChatMessage> ConversationHistory,
-    string? SelectedImpulse = null);
-
+    string? SelectedImpulse = null,
+    int ChildAgeYears = ReflectionSession.DefaultChildAgeYears)
+{
+    public const int DefaultChildAgeYears = 4;
+}

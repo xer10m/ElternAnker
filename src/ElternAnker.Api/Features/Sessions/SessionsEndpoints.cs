@@ -4,12 +4,21 @@ using ElternAnker.Api.Features.Sessions.StartSession;
 
 namespace ElternAnker.Api.Features.Sessions;
 
+public static class SessionsRoutes
+{
+    public const string Base = "/api/sessions";
+    public const string Start = "/start";
+    public const string Chat = "/{id:guid}/chat";
+    public const string Feedback = "/{id:guid}/feedback";
+    public const string Tag = "Sessions";
+}
+
 public static class SessionsEndpoints
 {
     public static IEndpointRouteBuilder MapSessionsEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/sessions")
-            .WithTags("Sessions");
+        RouteGroupBuilder group = app.MapGroup(SessionsRoutes.Base)
+            .WithTags(SessionsRoutes.Tag);
 
         group.MapStartSessionEndpoint();
         group.MapChatEndpoint();
@@ -18,4 +27,3 @@ public static class SessionsEndpoints
         return app;
     }
 }
-

@@ -19,7 +19,7 @@ public static class ServiceCollectionExtensions
 
         // Feature Handlers (Api-layer only)
         services.AddScoped<IQueryHandler<PingQuery, PingResponse>, PingHandler>();
-        services.AddScoped<ICommandHandler<StartSessionCommand, StartSessionResponse>, StartSessionHandler>();
+        services.AddScoped<ICommandHandler<StartSessionCommand, StartSessionResult>, StartSessionHandler>();
         services.AddScoped<ICommandHandler<ChatCommand, ChatResult>, ChatHandler>();
         services.AddScoped<ICommandHandler<FeedbackCommand, FeedbackResult>, FeedbackHandler>();
 

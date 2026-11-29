@@ -1,3 +1,4 @@
+using System.Globalization;
 using ElternAnker.Infrastructure.Abstractions;
 using ElternAnker.Infrastructure.Domain;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -69,12 +70,24 @@ public sealed class UploadChunksHandler(IPedagogyVectorStore vectorStore)
             return UploadChunksResult.Failure("Chunks list must not be empty.");
         }
 
-        if (command.Chunks.Any(c => c is null || string.IsNullOrWhiteSpace(c.Id)))
+        List<string> allErrors = [];
+        for (int i = 0; i < command.Chunks.Count; i++)
         {
-            return UploadChunksResult.Failure("Every chunk must have a non-empty ID.");
+            IReadOnlyList<string> errors = PedagogyChunkValidator.Validate(command.Chunks[i]);
+            if (errors.Count > 0)
+            {
+                allErrors.Add(string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"Chunk[{i}]: {string.Join(" ", errors)}"));
+            }
         }
 
-        await _vectorStore.AddOrUpdateBatchAsync(command.Chunks, cancellationToken);
-        return UploadChunksResult.Success(command.Chunks);
+        if (allErrors.Count > 0)
+        {
+            return UploadChunksResult.Failure(string.Join(" | ", allErrors));
+        }
+
+        IReadOnlyList<PedagogyChunk> storedChunks = await _vectorStore.AddOrUpdateBatchAsync(command.Chunks, cancellationToken);
+        return UploadChunksResult.Success(storedChunks);
     }
 }

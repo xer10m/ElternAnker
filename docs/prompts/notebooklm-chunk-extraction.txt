@@ -1,0 +1,21 @@
+Extrahiere aus der Quelle eigenständige pädagogische Wissensbausteine zu Kindern, Entwicklung und Familienalltag (0–18 J.) für einen bindungsorientierten Eltern-Coach.
+
+Regeln:
+- Ignoriere Werbung, Smalltalk & reine Erwachsenenthemen (ohne Kinderbezug: []).
+- 1 Chunk = 1 klares Thema (3–7 pro Folge), ohne Wiederholungen zwischen Chunks.
+- Neutral: KEINE Namen, kein "im Podcast", KEINE Zitatmarker wie [1].
+- Altersspanne muss zu den Beispielen passen (kein 0–18 bei Kleinkind-Beispielen wie Wickeln/Schuhe anziehen).
+- Warm, wertfrei, keine Unterstellungen, Eltern per "Du" ansprechen.
+
+Gib NUR ein valides JSON-Array im Codeblock aus. Felder je Objekt:
+- "id": string (ASCII-Slug mit ae/oe/ue, z.B. "autonomie-gefuehlssturm")
+- "domain": "Child"
+- "topic": string (Titel, 5–10 Wörter)
+- "minAgeYears": int (0–18)
+- "maxAgeYears": int (0–18)
+- "tags": string[] (3–6 Begriffe kleingeschrieben, echte Umlaute ä/ö/ü)
+- "situationTriggers": string[] (3–5 Sätze in echter Ich-Sprache gestresster Eltern, geschlechtsneutral "mein Kind", kein Jargon)
+- "coreConcept": string (3–4 Sätze / 50–80 Wörter: Hintergrund + konkrete Dynamik/Metapher aus der Quelle)
+- "reframingPerspective": string (1–2 kurze, entlastende Kernsätze, Du-Form, keine Wiederholung von coreConcept)
+- "actionableIdeas": string[] (2–3 konkrete Alltags-Impulse inkl. Beispielsätzen)
+- "reflectionQuestion": string (EINE sanfte, offene Frage im Möglichkeitsstil ohne Unterstellung, Du-Form)

@@ -1,6 +1,7 @@
 using System.Globalization;
 using ElternAnker.Infrastructure.Abstractions;
 using ElternAnker.Infrastructure.Domain;
+using ElternAnker.Infrastructure.Rag;
 
 namespace ElternAnker.Infrastructure.StateMachine;
 
@@ -37,10 +38,20 @@ public sealed class DialogStateMachine(
                 break;
 
             case SessionState.DeliveringImpulse:
-                IReadOnlyList<PedagogyChunk> chunks = await _vectorStore.SearchAsync(userMessage, ageYears: 4, limit: 2, cancellationToken);
-                string impulse = await _ragEngine.GenerateImpulseAsync(session, chunks.ToList(), cancellationToken);
+                string aggregatedQuery = BuildUserContextQuery(session.ConversationHistory);
+                IReadOnlyList<PedagogyChunk> chunks = await _vectorStore.SearchAsync(
+                    aggregatedQuery,
+                    session.ChildAgeYears,
+                    limit: 2,
+                    cancellationToken);
+                string rawImpulse = await _ragEngine.GenerateImpulseAsync(session, chunks.ToList(), cancellationToken);
+                string impulse = SingleQuestionGuardrail.Enforce(rawImpulse);
                 selectedImpulse = impulse;
-                assistantMessage = string.Create(CultureInfo.InvariantCulture, $"{impulse}\n\nWie klingt dieser Gedanke für deinen Alltag?");
+                assistantMessage = string.IsNullOrWhiteSpace(impulse)
+                    ? "Hinter herausforderndem Verhalten steht oft ein ungestilltes Bedürfnis nach Nähe oder Autonomie. Wie klingt dieser Gedanke für deinen Alltag?"
+                    : SingleQuestionGuardrail.ContainsQuestion(impulse)
+                        ? impulse
+                        : string.Create(CultureInfo.InvariantCulture, $"{impulse}\n\nWie klingt dieser Gedanke für deinen Alltag?");
                 nextState = SessionState.AwaitingFeedback;
                 break;
 
@@ -66,5 +77,12 @@ public sealed class DialogStateMachine(
 
         return new DialogTurnResult(updatedSession, assistantMessage);
     }
+
+    private static string BuildUserContextQuery(IReadOnlyList<ChatMessage> history) =>
+        string.Join(
+            ' ',
+            history
+                .Where(m => string.Equals(m.Role, ChatRoles.User, StringComparison.Ordinal))
+                .Select(m => m.Content));
 }
 

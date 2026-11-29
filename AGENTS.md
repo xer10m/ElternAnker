@@ -85,14 +85,15 @@ ElternAnker/
 │   │   └── AppHost.cs
 │   ├── ElternAnker.ServiceDefaults/  ← Shared Observability / Health / Service-Discovery
 │   │   └── Extensions.cs
-│   ├── ElternAnker.Infrastructure/   ← Domain Models, Abstractions & Stubs (VectorStore, StateMachine, Storage)
-│   │   ├── Domain/
+│   ├── ElternAnker.Infrastructure/   ← Domain Models, Abstractions, AI Adapters & Fallbacks (VectorStore, StateMachine, Storage)
 │   │   ├── Abstractions/
+│   │   ├── Ai/
+│   │   ├── Domain/
+│   │   ├── Extensions/
 │   │   ├── Rag/
 │   │   ├── StateMachine/
 │   │   ├── Storage/
-│   │   ├── VectorStore/
-│   │   └── Extensions/
+│   │   └── VectorStore/
 │   └── ElternAnker.Api/
 │       ├── Features/
 │       │   ├── Chunks/
@@ -116,8 +117,15 @@ ElternAnker/
 ├── tests/
 │   └── ElternAnker.Api.Tests/
 │       ├── ElternAnkerApiFactory.cs
+│       ├── TestData/
+│       │   └── TestChunks.cs
 │       ├── Infrastructure/
-│       │   └── FilePedagogyVectorStoreTests.cs
+│       │   ├── Domain/
+│       │   │   ├── PedagogyChunkTests.cs
+│       │   │   └── PedagogyChunkValidatorTests.cs
+│       │   ├── AiRagEngineTests.cs
+│       │   ├── FilePedagogyVectorStoreTests.cs
+│       │   └── HybridEmbeddingVectorStoreTests.cs
 │       └── Features/
 │           ├── Chunks/
 │           │   └── UploadChunksEndpointTests.cs
@@ -126,6 +134,7 @@ ElternAnker/
 │           ├── Ping/
 │           │   └── PingEndpointTests.cs
 │           └── Sessions/
+│               ├── AiCoachingIntegrationTests.cs
 │               ├── StartSessionEndpointTests.cs
 │               ├── ChatEndpointTests.cs
 │               ├── ChunkRetrievalChatTests.cs
@@ -133,9 +142,15 @@ ElternAnker/
 │               └── DialogStateMachineTests.cs
 ├── docs/
 │   ├── adr/
-│   │   └── 0000-adr-template.md
-│   └── examples/
-│       └── sample-chunks.json
+│   │   ├── 0000-adr-template.md
+│   │   ├── 0001-vertical-slice-and-aspire.md
+│   │   ├── 0002-infrastructure-separation-and-ai-reflection-engine.md
+│   │   └── 0003-chunk-v2-and-hybrid-ai-rag.md
+│   ├── examples/
+│   │   └── sample-chunks.json
+│   ├── prompts/
+│   │   └── notebooklm-chunk-extraction.txt
+│   └── CHUNKING_STRATEGY.md
 ├── AGENTS.md
 ├── .editorconfig
 ├── .gitattributes

@@ -10,8 +10,9 @@ var builder = WebApplication.CreateBuilder(args);
 // Aspire Service Defaults: OpenTelemetry, Discovery & default Health Checks (/health, /alive)
 builder.AddServiceDefaults();
 
-// OpenAPI support for development
+// OpenAPI & standardized RFC 9457 ProblemDetails error responses
 builder.Services.AddOpenApi();
+builder.Services.AddProblemDetails();
 
 builder.Services.AddElternAnkerServices();
 

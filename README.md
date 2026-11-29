@@ -21,9 +21,22 @@ Das Aspire-Dashboard öffnet sich im Browser mit:
 - Direkter Link zur API-Dokumentation
 
 ### 💬 Chat-Interface & Interaktive API-Dokumentation
-- **Chat-Interface ("Abendlicht-Reflexion")**: `http://localhost:<port>/` (Single-Page Web-Interface inkl. **„📚 Wissensbasis“**-Modal zum Hochladen eigener Chunks; Beispieldatei unter `docs/examples/sample-chunks.json`)
+- **Chat-Interface ("Abendlicht-Reflexion")**: `http://localhost:<port>/` (Single-Page Web-Interface inkl. optionalem Kindesalter-Feld und **„📚 Wissensbasis“**-Modal zum Hochladen eigener Chunks; Beispieldatei unter `docs/examples/sample-chunks.json`)
 - **Scalar API-Referenz**: `http://localhost:<port>/scalar/v1` (im `Development`-Modus)
 - **OpenAPI Spezifikation**: `http://localhost:<port>/openapi/v1.json`
+
+### 🤖 KI-Konfiguration (optional)
+Ohne konfigurierten API-Key läuft ElternAnker sofort fehlerfrei im **lokalen Fallback-Modus** (lexikalisches + Alters-Retrieval und `StubRagEngine`).
+
+Für Hybrid-Retrieval (Embeddings) und LLM-Coaching via `Microsoft.Extensions.AI` genügt das Setzen der Konfiguration per User Secrets (niemals echte Keys in `appsettings.json` committen):
+
+```bash
+dotnet user-secrets --project src/ElternAnker.Api set "Ai:ApiKey" "<dein-api-key>"
+# Optional für OpenAI-kompatible Endpunkte (z. B. Gemini OpenAI-Endpoint oder Ollama):
+dotnet user-secrets --project src/ElternAnker.Api set "Ai:Endpoint" "http://localhost:11434/v1"
+dotnet user-secrets --project src/ElternAnker.Api set "Ai:ChatModel" "gpt-4o-mini"
+dotnet user-secrets --project src/ElternAnker.Api set "Ai:EmbeddingModel" "text-embedding-3-small"
+```
 
 ---
 
@@ -54,7 +67,7 @@ ElternAnker/
 ├── src/
 │   ├── ElternAnker.AppHost/          ← .NET Aspire Orchestrierung
 │   ├── ElternAnker.ServiceDefaults/  ← Shared Observability, OTLP, Health
-│   ├── ElternAnker.Infrastructure/   ← Domain-Modelle, AI-Abstraktionen & Stubs (VectorStore, StateMachine, Storage)
+│   ├── ElternAnker.Infrastructure/   ← Domain-Modelle, AI-Adapter (Microsoft.Extensions.AI), Hybrid-VectorStore, StateMachine
 │   └── ElternAnker.Api/              ← Minimal-API mit Vertical Slice Architecture
 │       ├── Features/
 │       │   ├── Chunks/               ← Feature: Wissensbasis (lokale JSON-Persistenz unter data/chunks/)
@@ -75,6 +88,8 @@ ElternAnker/
 ├── docs/
 │   ├── adr/                          ← Architectural Decision Records
 │   ├── examples/                     ← Beispiel-Chunks (sample-chunks.json)
+│   ├── prompts/                      ← Wiederverwendbare KI-Prompts (z. B. NotebookLM-Extraktion)
+│   ├── CHUNKING_STRATEGY.md          ← Strategie & Ziel-Schema für Wissensbausteine (Podcasts/RAG)
 │   └── CONTRIBUTING.md               ← Entwickler-Leitfaden
 ├── AGENTS.md                         ← KI-Agenten-Kontext & Coding-Regeln
 ├── Directory.Build.props             ← Zentrale Compiler- & Analyzer-Einstellungen
@@ -85,7 +100,7 @@ ElternAnker/
 
 ## 🤖 KI- & Coding-Richtlinien
 
-Für Mensch & KI-Assistenten gelten die Regeln in [**`AGENTS.md`**](file:///c:/Users/david/Develop/VCS/github/ElternAnker/AGENTS.md):
+Für Mensch & KI-Assistenten gelten die Regeln in [**`AGENTS.md`**](AGENTS.md):
 - File-scoped Namespaces & strikte Nullable-Behandlung
 - Keine externen Heavyweight-Mediatoren (schlanke interne Handler)
 - Kommerziell uneingeschränkt nutzbare Bibliotheken (Shouldly statt FluentAssertions)

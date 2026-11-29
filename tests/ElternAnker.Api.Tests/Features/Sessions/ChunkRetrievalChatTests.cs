@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using ElternAnker.Api.Features.Sessions.Chat;
 using ElternAnker.Api.Features.Sessions.StartSession;
+using ElternAnker.Api.Tests.TestData;
 using ElternAnker.Infrastructure.Domain;
 using Shouldly;
 using Xunit;
@@ -14,51 +15,132 @@ public sealed class ChunkRetrievalChatTests(ElternAnkerApiFactory factory)
     private readonly HttpClient _client = factory.CreateClient();
 
     [Fact]
-    public async Task ChatFlow_DeliversImpulseFromNewlyUploadedChunk()
+    public async Task ChatFlow_WhenProblemOnlyMentionedInTurn1AndTurn3IsShortConfirmation_DeliversTargetChunk()
     {
-        // 1. Upload a custom pedagogy chunk
-        PedagogyChunk customChunk = new(
-            Id: "chunk-zahnmonster-custom",
-            Topic: "Zähneputzen mit Zahnmonstern",
-            AgeRange: "2-6",
-            CoreConcept: "Spielerische Kooperation",
-            ReframingPerspective: "Zähneputzen als fantasievolles Abenteuer statt Machtkampf.",
-            ActionableIdeas: ["Kleine Zahnmonster mit der Zahnbürste wegjagen"],
-            ReflectionQuestion: "Welches Spiel könnte heute Abend beim Putzen für Lachen sorgen?");
+        // 1. Upload target chunk + two distractors
+        PedagogyChunk targetChunk = TestChunks.Create(
+            id: "zahnmonster-kontext-test",
+            topic: "Zähneputzen mit Zahnmonstern",
+            minAgeYears: 2,
+            maxAgeYears: 6,
+            tags: ["zähneputzen", "zahnbürste", "kooperation"],
+            situationTriggers: ["Mein Kind weint und schreit jeden Abend beim Zähneputzen."],
+            coreConcept: "Spielerische Kooperation löst Druck bei körpernahen Routinen.",
+            reframingPerspective: "Zähneputzen als fantasievolles Abenteuer statt Machtkampf.",
+            actionableIdeas: ["Kleine Zahnmonster mit der Zahnbürste wegjagen"],
+            reflectionQuestion: "Welches Spiel könnte heute Abend beim Putzen für Lachen sorgen?");
 
-        HttpResponseMessage uploadResponse = await _client.PostAsJsonAsync("/api/chunks", customChunk);
+        PedagogyChunk distractorHomework = TestChunks.HomeworkDistractor("distraktor-hausaufgaben-turn1");
+        PedagogyChunk distractorBedtime = TestChunks.Create(
+            id: "distraktor-einschlafen-turn1",
+            topic: "Einschlafbegleitung am Abend",
+            minAgeYears: 1,
+            maxAgeYears: 5,
+            tags: ["einschlafen", "schlaf", "bett"],
+            situationTriggers: ["Mein Kind will abends einfach nicht alleine einschlafen."],
+            reframingPerspective: "DISTRAKTOR-SCHLAF: Nähebedürfnis vor dem Schlafen.");
+
+        HttpResponseMessage uploadResponse = await _client.PostAsJsonAsync(
+            "/api/chunks/batch",
+            new[] { distractorHomework, distractorBedtime, targetChunk });
         uploadResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
 
-        // 2. Start session
-        HttpResponseMessage startResponse = await _client.PostAsJsonAsync("/api/sessions/start", new StartSessionRequest());
-        startResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
-        StartSessionResponse? startBody = await startResponse.Content.ReadFromJsonAsync<StartSessionResponse>();
-        startBody.ShouldNotBeNull();
+        // 2. Start session with child age 4
+        StartSessionResponse startBody = await StartSessionAsync(childAgeYears: 4);
 
-        // 3. Turn 1: User brings up problem (CollectingContext -> HypothesisFallback)
-        ChatRequest turn1Request = new("Mein Sohn weint und schreit jeden Abend beim Zähneputzen.");
-        HttpResponseMessage turn1Response = await _client.PostAsJsonAsync($"/api/sessions/{startBody.SessionId}/chat", turn1Request);
-        turn1Response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        // 3. Turn 1: Problem + trigger mentioned ONLY here
+        await SendChatAsync(startBody.SessionId, "Mein Kind weint und schreit jeden Abend beim Zähneputzen.");
 
-        // 4. Turn 2: User responds (HypothesisFallback -> DeliveringImpulse)
-        ChatRequest turn2Request = new("Ja genau, das Zähneputzen ist jeden Abend ein riesiges Drama.");
-        HttpResponseMessage turn2Response = await _client.PostAsJsonAsync($"/api/sessions/{startBody.SessionId}/chat", turn2Request);
-        turn2Response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        ChatResponse? turn2Body = await turn2Response.Content.ReadFromJsonAsync<ChatResponse>();
-        turn2Body.ShouldNotBeNull();
-        turn2Body.State.ShouldBe(SessionState.DeliveringImpulse);
+        // 4. Turn 2: Generic emotional response without repeating keywords
+        ChatResponse turn2 = await SendChatAsync(startBody.SessionId, "Am meisten belastet mich, dass ich danach so erschöpft bin.");
+        turn2.State.ShouldBe(SessionState.DeliveringImpulse);
 
-        // 5. Turn 3: User requests impulse (DeliveringImpulse -> AwaitingFeedback)
-        ChatRequest turn3Request = new("Ich brauche einen guten Rat.");
-        HttpResponseMessage turn3Response = await _client.PostAsJsonAsync($"/api/sessions/{startBody.SessionId}/chat", turn3Request);
-        turn3Response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        // 5. Turn 3: Short confirmation only!
+        ChatResponse turn3 = await SendChatAsync(startBody.SessionId, "Ja, das stimmt genau.");
+        turn3.State.ShouldBe(SessionState.AwaitingFeedback);
 
-        ChatResponse? turn3Body = await turn3Response.Content.ReadFromJsonAsync<ChatResponse>();
-        turn3Body.ShouldNotBeNull();
-        turn3Body.State.ShouldBe(SessionState.AwaitingFeedback);
+        // 6. Assert: Target chunk retrieved from Turn 1 context, not distractors
+        turn3.AssistantMessage.ShouldContain("Zähneputzen als fantasievolles Abenteuer statt Machtkampf");
+        turn3.AssistantMessage.ShouldContain("Kleine Zahnmonster mit der Zahnbürste wegjagen");
+        turn3.AssistantMessage.ShouldNotContain("DISTRAKTOR");
+    }
 
-        // 6. Assert: The impulse in AssistantMessage must be retrieved from our uploaded chunk!
-        turn3Body.AssistantMessage.ShouldContain("Zähneputzen als fantasievolles Abenteuer statt Machtkampf");
-        turn3Body.AssistantMessage.ShouldContain("Kleine Zahnmonster mit der Zahnbürste wegjagen");
+    [Fact]
+    public async Task ChatFlow_WithIdenticalWording_SelectsChunkMatchingSessionChildAge()
+    {
+        // 1. Upload two chunks with identical wording for different age bands + distractor
+        PedagogyChunk toddlerChunk = TestChunks.Create(
+            id: "aufraeumwut-kleinkind",
+            topic: "Wutausbruch beim Aufräumen begleiten",
+            minAgeYears: 2,
+            maxAgeYears: 5,
+            tags: ["aufräumen", "wutanfall", "überforderung"],
+            situationTriggers: ["Immer wenn wir Spielsachen wegräumen sollen, gibt es riesiges Geschrei."],
+            coreConcept: "Kleinkinder brauchen gemeinsame Begleitung beim Aufräumen.",
+            reframingPerspective: "KLEINKIND-IMPULS: Dein Kleinkind ist von der Menge an Spielsachen schlicht überfordert.",
+            actionableIdeas: ["Räumt gemeinsam nach Farben auf: 'Du suchst alle blauen Bausteine!'"],
+            reflectionQuestion: "Welches kleine Spiel könnte das Aufräumen leichter machen?");
+
+        PedagogyChunk schoolChildChunk = TestChunks.Create(
+            id: "aufraeumwut-schulkind",
+            topic: "Wutausbruch beim Aufräumen begleiten",
+            minAgeYears: 7,
+            maxAgeYears: 11,
+            tags: ["aufräumen", "wutanfall", "überforderung"],
+            situationTriggers: ["Immer wenn wir Spielsachen wegräumen sollen, gibt es riesiges Geschrei."],
+            coreConcept: "Schulkinder reagieren auf gefühlte Bevormundung mit Widerstand.",
+            reframingPerspective: "SCHULKIND-IMPULS: Dein Schulkind wünscht sich Mitbestimmung über Zeitpunkt und Ordnung.",
+            actionableIdeas: ["Vereinbart gemeinsam ein fixes Aufräum-Zeitfenster vor dem Abendessen."],
+            reflectionQuestion: "Wo kann dein Kind beim Aufräumen selbst Verantwortung übernehmen?");
+
+        PedagogyChunk distractor = TestChunks.ToothbrushingDistractor("distraktor-zaehne-alterstest");
+
+        HttpResponseMessage uploadResponse = await _client.PostAsJsonAsync(
+            "/api/chunks/batch",
+            new[] { distractor, schoolChildChunk, toddlerChunk });
+        uploadResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        // 2. Run identical conversation for a 3-year-old
+        StartSessionResponse toddlerSession = await StartSessionAsync(childAgeYears: 3);
+        await SendChatAsync(toddlerSession.SessionId, "Immer wenn wir Spielsachen wegräumen sollen, gibt es riesiges Geschrei und Wutanfall.");
+        await SendChatAsync(toddlerSession.SessionId, "Ich bin dann selbst völlig genervt.");
+        ChatResponse toddlerImpulse = await SendChatAsync(toddlerSession.SessionId, "Ja, total.");
+
+        // 3. Run identical conversation for a 9-year-old
+        StartSessionResponse schoolSession = await StartSessionAsync(childAgeYears: 9);
+        await SendChatAsync(schoolSession.SessionId, "Immer wenn wir Spielsachen wegräumen sollen, gibt es riesiges Geschrei und Wutanfall.");
+        await SendChatAsync(schoolSession.SessionId, "Ich bin dann selbst völlig genervt.");
+        ChatResponse schoolImpulse = await SendChatAsync(schoolSession.SessionId, "Ja, total.");
+
+        // 4. Assert each session received the age-appropriate chunk
+        toddlerImpulse.AssistantMessage.ShouldContain("KLEINKIND-IMPULS");
+        toddlerImpulse.AssistantMessage.ShouldNotContain("SCHULKIND-IMPULS");
+        toddlerImpulse.AssistantMessage.ShouldNotContain("DISTRAKTOR");
+
+        schoolImpulse.AssistantMessage.ShouldContain("SCHULKIND-IMPULS");
+        schoolImpulse.AssistantMessage.ShouldNotContain("KLEINKIND-IMPULS");
+        schoolImpulse.AssistantMessage.ShouldNotContain("DISTRAKTOR");
+    }
+
+    private async Task<StartSessionResponse> StartSessionAsync(int childAgeYears)
+    {
+        HttpResponseMessage response = await _client.PostAsJsonAsync(
+            "/api/sessions/start",
+            new StartSessionRequest(ChildId: null, ChildAgeYears: childAgeYears));
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        StartSessionResponse? body = await response.Content.ReadFromJsonAsync<StartSessionResponse>();
+        body.ShouldNotBeNull();
+        return body;
+    }
+
+    private async Task<ChatResponse> SendChatAsync(Guid sessionId, string message)
+    {
+        HttpResponseMessage response = await _client.PostAsJsonAsync(
+            $"/api/sessions/{sessionId}/chat",
+            new ChatRequest(message));
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        ChatResponse? body = await response.Content.ReadFromJsonAsync<ChatResponse>();
+        body.ShouldNotBeNull();
+        return body;
     }
 }

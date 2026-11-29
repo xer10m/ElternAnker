@@ -1,6 +1,7 @@
 using System.Globalization;
 using ElternAnker.Infrastructure.Abstractions;
 using ElternAnker.Infrastructure.Domain;
+using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace ElternAnker.Api.Features.Sessions.Feedback;
 
@@ -8,7 +9,7 @@ public static class FeedbackEndpoint
 {
     public static RouteGroupBuilder MapFeedbackEndpoint(this RouteGroupBuilder group)
     {
-        group.MapPost("/{id:guid}/feedback", async (
+        group.MapPost(SessionsRoutes.Feedback, async Task<Results<Ok<FeedbackResponse>, ProblemHttpResult>> (
             Guid id,
             FeedbackRequest request,
             ICommandHandler<FeedbackCommand, FeedbackResult> handler,
@@ -17,14 +18,14 @@ public static class FeedbackEndpoint
             FeedbackCommand command = new(id, request.Rating, request.Comment);
             FeedbackResult result = await handler.HandleAsync(command, ct);
 
-            return result.IsSuccess
-                ? Results.Ok(result.Response)
-                : Results.NotFound(new { message = result.ErrorMessage });
+            return result.IsSuccess && result.Response is not null
+                ? TypedResults.Ok(result.Response)
+                : TypedResults.Problem(
+                    detail: result.ErrorMessage,
+                    statusCode: StatusCodes.Status404NotFound);
         })
         .WithName("SubmitFeedback")
-        .WithSummary("Records user feedback for a completed reflection session")
-        .Produces<FeedbackResponse>()
-        .ProducesProblem(StatusCodes.Status404NotFound);
+        .WithSummary("Records user feedback for a completed reflection session");
 
         return group;
     }

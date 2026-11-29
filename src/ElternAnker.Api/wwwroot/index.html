@@ -382,6 +382,11 @@
         <p>
             Nimm dir einen ruhigen Moment, um über deinen Tag mit deinem Kind nachzudenken und wertvolle Impulse für euren Familienalltag zu gewinnen.
         </p>
+        <div style="display: flex; align-items: center; gap: 10px;">
+            <label for="child-age-input" style="font-size: 14px; color: var(--text-muted);">Alter deines Kindes (optional, 0–18 J.):</label>
+            <input id="child-age-input" type="number" min="0" max="18" placeholder="z. B. 4"
+                   style="width: 84px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; font-family: inherit;">
+        </div>
         <button id="start-btn" onclick="startSession()">Reflexion starten</button>
     </div>
 
@@ -426,7 +431,7 @@
                         <input type="file" id="chunk-file-input" accept=".json,application/json" onchange="handleChunkFileSelect(event)">
                         <button class="primary-btn" onclick="uploadChunksFromTextarea()">JSON hochladen</button>
                     </div>
-                    <textarea id="chunk-json-input" placeholder='{"id":"chunk-01","topic":"...","ageRange":"2-5","coreConcept":"...","reframingPerspective":"...","actionableIdeas":["..."],"reflectionQuestion":"..."}'></textarea>
+                    <textarea id="chunk-json-input" placeholder='{"id":"autonomie-anziehen","domain":"Child","topic":"...","minAgeYears":2,"maxAgeYears":5,"tags":["autonomiephase","anziehen"],"situationTriggers":["Morgens beim Anziehen..."],"coreConcept":"...","reframingPerspective":"...","actionableIdeas":["..."],"reflectionQuestion":"..."}'></textarea>
                     <div id="chunk-upload-status"></div>
                 </div>
                 <div class="chunks-section">
@@ -524,13 +529,20 @@
         // ---- Start Session ----
         async function startSession() {
             try {
+                const ageInput = document.getElementById('child-age-input');
+                const rawAge = ageInput ? ageInput.value.trim() : '';
+                const childAgeYears = rawAge === '' ? null : Number.parseInt(rawAge, 10);
+
                 const res = await fetch(`${API_BASE}/start`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ childId: null })
+                    body: JSON.stringify({ childId: null, childAgeYears })
                 });
 
-                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                if (!res.ok) {
+                    const err = await res.json().catch(() => ({}));
+                    throw new Error(err.detail || err.title || `HTTP ${res.status}`);
+                }
 
                 const data = await res.json();
                 sessionId = data.sessionId;
@@ -571,7 +583,7 @@
 
                 if (res.status === 404) {
                     const err = await res.json().catch(() => ({}));
-                    appendMessage('system', `⚠️ Die Sitzung wurde auf dem Server nicht gefunden (${err.message || 'ID unbekannt'}). Dies passiert meist nach einem Server-Neustart.`);
+                    appendMessage('system', `⚠️ Die Sitzung wurde auf dem Server nicht gefunden (${err.detail || err.message || 'ID unbekannt'}). Dies passiert meist nach einem Server-Neustart.`);
                     inputArea.style.display = 'none';
                     showRestartOption('Sitzung abgelaufen – Neue Reflexion starten');
                     return;
@@ -752,7 +764,9 @@
                     title.textContent = c.topic;
                     const meta = document.createElement('span');
                     meta.className = 'chunk-meta';
-                    meta.textContent = `${c.id} · Alter ${c.ageRange}`;
+                    const ageLabel = `${c.minAgeYears}–${c.maxAgeYears} J.`;
+                    const tagsLabel = Array.isArray(c.tags) && c.tags.length > 0 ? ` · ${c.tags.join(', ')}` : '';
+                    meta.textContent = `${c.id} · Alter ${ageLabel}${tagsLabel}`;
                     head.appendChild(title);
                     head.appendChild(meta);
 

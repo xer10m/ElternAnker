@@ -1,6 +1,7 @@
 using System.Globalization;
 using ElternAnker.Infrastructure.Abstractions;
 using ElternAnker.Infrastructure.Domain;
+using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace ElternAnker.Api.Features.Sessions.Chat;
 
@@ -8,7 +9,7 @@ public static class ChatEndpoint
 {
     public static RouteGroupBuilder MapChatEndpoint(this RouteGroupBuilder group)
     {
-        group.MapPost("/{id:guid}/chat", async (
+        group.MapPost(SessionsRoutes.Chat, async Task<Results<Ok<ChatResponse>, ProblemHttpResult>> (
             Guid id,
             ChatRequest request,
             ICommandHandler<ChatCommand, ChatResult> handler,
@@ -17,14 +18,14 @@ public static class ChatEndpoint
             ChatCommand command = new(id, request.Message);
             ChatResult result = await handler.HandleAsync(command, ct);
 
-            return result.IsSuccess
-                ? Results.Ok(result.Response)
-                : Results.NotFound(new { message = result.ErrorMessage });
+            return result.IsSuccess && result.Response is not null
+                ? TypedResults.Ok(result.Response)
+                : TypedResults.Problem(
+                    detail: result.ErrorMessage,
+                    statusCode: StatusCodes.Status404NotFound);
         })
         .WithName("ChatSession")
-        .WithSummary("Processes a conversational turn in a reflection session")
-        .Produces<ChatResponse>()
-        .ProducesProblem(StatusCodes.Status404NotFound);
+        .WithSummary("Processes a conversational turn in a reflection session");
 
         return group;
     }

@@ -49,5 +49,6 @@ public sealed class ChatEndpointTests(ElternAnkerApiFactory factory)
 
         // Assert
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        response.Content.Headers.ContentType?.MediaType.ShouldBe("application/problem+json");
     }
 }

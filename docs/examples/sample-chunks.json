@@ -1,62 +1,158 @@
 [
   {
-    "id": "chunk-autonomy-01",
-    "topic": "Autonomiephase & Anziehen",
-    "ageRange": "2-5",
-    "coreConcept": "Bedürfnis nach Selbstwirksamkeit und Wahlfreiheit bei Übergängen.",
-    "reframingPerspective": "Das Kind trotzt nicht gegen die Eltern, sondern übt eigenständiges Entscheiden.",
-    "actionableIdeas": [
-      "Zwei vorselektierte Optionen zur Wahl stellen ('Roter oder blauer Pullover?')",
-      "Spielerischen Wettbewerb einführen ('Schaffst du es, bevor die Sanduhr abläuft?')"
+    "id": "autonomiephase-anziehen-wahlfreiheit",
+    "domain": "Child",
+    "topic": "Autonomiephase beim Anziehen liebevoll begleiten",
+    "minAgeYears": 2,
+    "maxAgeYears": 5,
+    "tags": [
+      "autonomiephase",
+      "anziehen",
+      "selbstwirksamkeit",
+      "morgenstress",
+      "kooperation"
     ],
-    "reflectionQuestion": "Welche kleinen Entscheidungen könnte dein Kind morgen früh selbst treffen?"
+    "situationTriggers": [
+      "Morgens beim Anziehen eskaliert es fast täglich und mein Kind wirft die Jacke weg.",
+      "Mein Kind will plötzlich alles selbst machen, aber wir kommen dadurch ständig zu spät.",
+      "Sobald ich beim Schuheanziehen helfen will, gibt es einen riesigen Wutanfall."
+    ],
+    "coreConcept": "In der Autonomiephase entdeckt das Kind seinen eigenen Willen und erlebt Übergänge unter Zeitdruck schnell als Kontrollverlust. Widerstand beim Anziehen ist ein gesundes Zeichen für das wachsende Bedürfnis nach Selbstwirksamkeit. Wenn Erwachsene das Tempo allein vorgeben, schaltet das Kind innerlich auf Abwehr. Begrenzte Wahlmöglichkeiten geben Handlungsfähigkeit zurück, ohne das Kind zu überfordern.",
+    "reframingPerspective": "Dein Kind bremst dich morgens nicht absichtlich aus, sondern übt gerade, selbst wirksam zu sein. Ein klarer Rahmen mit kleinen Wahlräumen entlastet euch beide.",
+    "actionableIdeas": [
+      "Biete zwei vorselektierte Optionen an: 'Möchtest du heute zuerst die Socken oder die Hose anziehen?'",
+      "Mach den Übergang spielerisch: 'Schaffen deine Schuhe es vor dem Sanduhr-Ende an deine Füße?'"
+    ],
+    "reflectionQuestion": "Wo könnte dein Kind morgen früh eine kleine, sichere Entscheidung selbst treffen?"
   },
   {
-    "id": "chunk-bedtime-01",
-    "topic": "Schlafbegleitung & Abendunruhe",
-    "ageRange": "1-6",
-    "coreConcept": "Trennungsangst und sensorische Überreizung nach fordernden Tagen.",
-    "reframingPerspective": "Einschlafschwierigkeiten sind oft der Versuch, Nähe und Bindung nachzuholen.",
-    "actionableIdeas": [
-      "5 Minuten ungeteilte Kuschelzeit ohne Smartphone vor dem Einschlafen",
-      "Sanfter Rückblick: 'Was war heute dein schönster und dein schwerster Moment?'"
+    "id": "schlafbegleitung-abendunruhe-naehe",
+    "domain": "Child",
+    "topic": "Abendunruhe und Einschlafbegleitung als Bindungszeit",
+    "minAgeYears": 1,
+    "maxAgeYears": 6,
+    "tags": [
+      "einschlafen",
+      "abendunruhe",
+      "bindung",
+      "schlafritual",
+      "trennungsangst"
     ],
-    "reflectionQuestion": "Was bräuchte dein Kind heute Abend am meisten, um innerlich zur Ruhe zu kommen?"
+    "situationTriggers": [
+      "Mein Kind ruft abends zehnmal nach mir und findet einfach nicht in den Schlaf.",
+      "Sobald das Licht ausgeht, fallen meinem Kind plötzlich tausend Gründe ein, noch wach zu bleiben.",
+      "Ich bin abends selbst völlig erschöpft, aber mein Kind klammert sich an mich und lässt mich nicht aus dem Zimmer."
+    ],
+    "coreConcept": "Am Ende eines reizvollen Tages ist das Nervensystem junger Kinder oft noch voller Eindrücke, während die bevorstehende Nacht wie eine kleine Trennung wirkt. Häufiges Rufen oder Zögern vor dem Einschlafen dient dazu, den Bindungstank noch einmal aufzufüllen und Sicherheit zu spüren. Je stärker der Druck zum schnellen Einschlafen wird, desto unruhiger bleibt der Körper. Verlässliche, ruhige Rituale signalisieren dem Gehirn, dass es sicher loslassen darf.",
+    "reframingPerspective": "Die Abendunruhe ist kein Kampf gegen dich, sondern der Versuch deines Kindes, vor der Nacht noch einmal Nähe zu tanken. Deine ruhige Präsenz ist der schnellste Weg in den Schlaf.",
+    "actionableIdeas": [
+      "Plane vor dem Lichtausmachen fünf Minuten ungeteilte Kuschelzeit ohne Smartphone ein: 'Jetzt bin ich ganz nur für dich da.'",
+      "Schließt den Tag mit einem kurzen Rückblick ab: 'Was war heute dein schönster Moment und was war schwer?'"
+    ],
+    "reflectionQuestion": "Was bräuchte dein Kind heute Abend am meisten, um innerlich sicher loslassen zu können?"
   },
   {
-    "id": "chunk-emotional-regulation-01",
-    "topic": "Gefühlsausbrüche & Wut",
-    "ageRange": "3-8",
-    "coreConcept": "Unreife des präfrontalen Kortex; Ko-Regulation statt Belehrung im Wutanfall.",
-    "reframingPerspective": "Ein Wutanfall ist keine Manipulation, sondern ein überflutetes Nervensystem.",
-    "actionableIdeas": [
-      "Präsenz anbieten ohne viele Worte ('Ich bin hier bei dir')",
-      "Körperliche Erdung anbieten (ruhiges Durchatmen vorleben, Hand auf den Rücken)"
+    "id": "zaehneputzen-ohne-machtkampf",
+    "domain": "Child",
+    "topic": "Zähneputzen spielerisch statt im Machtkampf gestalten",
+    "minAgeYears": 2,
+    "maxAgeYears": 5,
+    "tags": [
+      "zähneputzen",
+      "kooperation",
+      "abendroutine",
+      "kontrolle",
+      "spiel"
     ],
-    "reflectionQuestion": "Was hat die Situation in dir selbst ausgelöst, bevor du reagiert hast?"
-  },
-  {
-    "id": "chunk-siblings-01",
-    "topic": "Geschwisterstreit & Teilen",
-    "ageRange": "3-9",
-    "coreConcept": "Allparteiliche Begleitung statt Schiedsrichterrolle; jedes Kind sucht Gesehenwerden.",
-    "reframingPerspective": "Streit unter Geschwistern ist ein wichtiges soziales Übungsfeld für Grenzen und Kompromisse.",
-    "actionableIdeas": [
-      "Gefühle beider Kinder laut übersetzen, ohne Schuld zuzuweisen",
-      "Gemeinsam nach einer Lösung fragen: 'Ihr wollt beide das Auto – welche Idee habt ihr?'"
+    "situationTriggers": [
+      "Jeden Abend beim Zähneputzen presst mein Kind den Mund fest zusammen und weint.",
+      "Sobald ich die Zahnbürste in die Hand nehme, rennt mein Kind weg und es wird ein riesiges Drama.",
+      "Ich habe Angst, dass mein Kind Karies bekommt, aber festhalten fühlt sich furchtbar an."
     ],
-    "reflectionQuestion": "Wie verändert sich die Dynamik, wenn du erst beschreibst, was du siehst, statt sofort zu schlichten?"
-  },
-  {
-    "id": "chunk-toothbrushing-01",
-    "topic": "Zähneputzen ohne Tränen",
-    "ageRange": "2-5",
-    "coreConcept": "Spielerische Kooperation und Kontrollgefühl bei körpernahen Routinen.",
-    "reframingPerspective": "Widerstand beim Zähneputzen entsteht oft durch Müdigkeit und das Gefühl von Fremdbestimmung.",
+    "coreConcept": "Das Zähneputzen ist ein sehr körpernaher Eingriff zu einer Tageszeit, zu der die Kooperationsreserven kleiner Kinder bereits aufgebraucht sind. Müdigkeit und das Gefühl von Fremdbestimmung lösen sofortigen Schutzreflex aus. Druck verstärkt die Anspannung im Kiefer und verknüpft die Routine negativ. Humor, Fantasie und ein Stück eigene Kontrolle senken die Abwehr spürbar.",
+    "reframingPerspective": "Widerstand bei der Zahnbürste entsteht meist aus Müdigkeit und dem Wunsch nach körperlicher Selbstbestimmung. Mit einem Hauch Spiel löst sich der Knoten oft schneller als mit Überzeugen.",
     "actionableIdeas": [
-      "Kleine Zahnmonster mit der Zahnbürste suchen und wegjagen",
-      "Rollentausch: Zuerst darf das Kind dem Kuscheltier oder den Eltern die Zähne putzen"
+      "Sucht gemeinsam imaginäre Zahnmonster: 'Schau mal, hinter dem Backenzahn versteckt sich noch ein kleiner Keks-Krümel!'",
+      "Tauscht kurz die Rollen: 'Erst darfst du dem Kuscheltier oder mir die Zähne putzen, danach bin ich dran.'"
     ],
     "reflectionQuestion": "Wo könnte dein Kind heute Abend beim Zähneputzen ein kleines Stück Kontrolle behalten?"
+  },
+  {
+    "id": "geschwisterstreit-allparteilich-begleiten",
+    "domain": "Child",
+    "topic": "Geschwisterstreit allparteilich und ohne Schiedsrichterrolle begleiten",
+    "minAgeYears": 3,
+    "maxAgeYears": 9,
+    "tags": [
+      "geschwisterstreit",
+      "teilen",
+      "konfliktlösung",
+      "allparteilichkeit",
+      "eifersucht"
+    ],
+    "situationTriggers": [
+      "Meine Kinder streiten sich gefühlt alle fünf Minuten um dasselbe Spielzeug.",
+      "Ich fühle mich den ganzen Nachmittag wie eine Schiedsrichterin und weiß nie, wer angefangen hat.",
+      "Sobald ich eingreife, fühlt sich immer ein Kind ungerecht behandelt und weint noch lauter."
+    ],
+    "coreConcept": "Geschwisterkonflikte sind ein intensives soziales Übungsfeld für Grenzen, Durchsetzung und Kompromisse im geschützten Familienraum. Wenn Eltern sofort nach Schuldigen suchen oder Urteile fällen, schürt das unbewusst Konkurrenz um elterliche Gunst. Eine allparteiliche Haltung erkennt die Gefühle und Bedürfnisse beider Kinder an, ohne Partei zu ergreifen. So lernen Kinder Schritt für Schritt, eigene Lösungen zu verhandeln.",
+    "reframingPerspective": "Dass deine Kinder streiten, heißt nicht, dass du etwas falsch machst – sie üben gerade echtes Miteinander. Du musst nicht herausfinden, wer angefangen hat, sondern darfst beide sehen.",
+    "actionableIdeas": [
+      "Beschreibe erst wertfrei, was du siehst: 'Ihr wollt beide genau jetzt mit dem roten Auto spielen und seid richtig wütend.'",
+      "Gib die Lösungsfindung an die Kinder zurück: 'Wie könntet ihr es aufteilen, damit es für euch beide okay ist?'"
+    ],
+    "reflectionQuestion": "Wie könnte sich die Spannung verändern, wenn du beim nächsten Streit zuerst nur beide Sichtweisen laut übersetzt?"
+  },
+  {
+    "id": "klassenclown-humor-als-bindung",
+    "domain": "Child",
+    "topic": "Humor und Klassenclown-Verhalten als Bindungsangebot verstehen",
+    "minAgeYears": 6,
+    "maxAgeYears": 10,
+    "tags": [
+      "humor",
+      "klassenclown",
+      "grundschule",
+      "zugehörigkeit",
+      "selbstwert"
+    ],
+    "situationTriggers": [
+      "Mein Kind bringt im Unterricht ständig alle zum Lachen und stört damit massiv den Ablauf.",
+      "Die Lehrkraft hat mich angesprochen, dass mein Kind den Klassenclown spielt und keine Grenzen kennt.",
+      "Zu Hause ist mein Kind unser Sonnenschein, aber in der Schule eckt es mit seiner Witzigkeit total an."
+    ],
+    "coreConcept": "Wenn Kinder in der Grundschule die Rolle des Klassenclowns einnehmen, steckt dahinter oft der vertraute Versuch, über Fröhlichkeit und Witz Verbindung herzustellen. Das Kind hält bildlich gesprochen sein Herz in die Gruppe, weil es gelernt hat, dass Humor ihm Sicherheit, Anerkennung und einen festen Platz schenkt. Im strukturierten Schulkontext wird diese soziale Gabe jedoch schnell als störend abgewertet. Statt Respektlosigkeit zeigt sich hier ein Kind auf der Suche nach Zugehörigkeit.",
+    "reframingPerspective": "Der Humor deines Kindes ist eine wertvolle soziale Ressource und keine bewusste Provokation. Es möchte dazugehören und Freude schenken, sucht aber noch nach dem passenden Rahmen dafür.",
+    "actionableIdeas": [
+      "Würdige die Stärke zuerst, bevor ihr über Regeln sprecht: 'Ich mag sehr, wie herzlich du andere zum Lachen bringen kannst.'",
+      "Überlegt gemeinsam feine Signale für den Unterricht: 'Woran könntest du merken, dass die Klasse gerade wieder Ruhe zum Arbeiten braucht?'"
+    ],
+    "reflectionQuestion": "Welches Bedürfnis nach Verbindung oder Anerkennung könnte sich hinter dem Wunsch deines Kindes verbergen, andere zum Lachen zu bringen?"
+  },
+  {
+    "id": "hausaufgabenfrust-grundschule-ueberforderung",
+    "domain": "Child",
+    "topic": "Hausaufgabenfrust nach einem langen Schultag entschärfen",
+    "minAgeYears": 6,
+    "maxAgeYears": 11,
+    "tags": [
+      "hausaufgaben",
+      "grundschule",
+      "überforderung",
+      "lernen",
+      "konzentration"
+    ],
+    "situationTriggers": [
+      "Jeden Nachmittag enden die Hausaufgaben in Tränen, Geschrei und zerknüllten Heften.",
+      "Mein Kind starrt zwanzig Minuten auf eine einfache Matheaufgabe und macht komplett dicht.",
+      "Ich will eigentlich nur helfen, aber am Ende streiten wir uns über jeden einzelnen Buchstaben."
+    ],
+    "coreConcept": "Nach mehreren Stunden Anpassung, Stillsitzen und Konzentration in der Schule ist der kognitive Akku vieler Grundschulkinder am Nachmittag schlicht leer. Was wie Verweigerung oder Faulheit aussieht, ist häufig echte geistige Erschöpfung oder die Angst, Fehler zu machen. Wenn Eltern in den Lehrer-Modus wechseln, leidet die Beziehung und der Stress blockiert das Arbeitsgedächtnis zusätzlich. Kurze Pausen, Bewegung und emotionale Entlastung öffnen wieder den Zugang zum Lernen.",
+    "reframingPerspective": "Tränen am Schreibtisch zeigen meist keinen mangelnden Willen, sondern einen leeren Energiespeicher. Eure Verbindung ist wichtiger als ein perfekt ausgefülltes Heft.",
+    "actionableIdeas": [
+      "Startet mit einer echten Auftankpause mit Bewegung oder Snack, bevor das erste Heft aufgeschlagen wird.",
+      "Bleibe in der Begleiterrolle statt zu korrigieren: 'Welche Aufgabe sieht heute am leichtesten aus, damit wir gut reinkommen?'"
+    ],
+    "reflectionQuestion": "Was könnte den Nachmittag vor den Hausaufgaben so entlasten, dass wieder mehr Luft zum Lernen entsteht?"
   }
 ]
