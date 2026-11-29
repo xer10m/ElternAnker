@@ -3,24 +3,31 @@ using System.Text;
 using ElternAnker.Infrastructure.Abstractions;
 using ElternAnker.Infrastructure.Domain;
 using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using AiChatMessage = Microsoft.Extensions.AI.ChatMessage;
 using DomainChatMessage = ElternAnker.Infrastructure.Domain.ChatMessage;
 
 namespace ElternAnker.Infrastructure.Rag;
 
-public sealed class AiRagEngine(IChatClient chatClient) : IRagEngine
+public sealed partial class AiRagEngine(
+    IChatClient chatClient,
+    ILogger<AiRagEngine>? logger = null) : IRagEngine
 {
     private const string SystemPrompt = """
         Du bist ein warmer, bindungsorientierter Eltern-Coach („Abendlicht“).
         Regeln für deine Antwort:
         - Sprich den Elternteil liebevoll, wertfrei und auf Augenhöhe per „Du“ an.
-        - Nenne NIEMALS Quellen, Podcasts, Studien, Zitate oder Host-Namen.
+        - Nenne NIEMALS Quellen, Podcasts, Studien oder Host-Namen (wörtliche Beispielsätze für das Gespräch mit dem Kind sind erwünscht).
         - Bleibe inhaltlich eng an den bereitgestellten pädagogischen Coaching-Impulsen geerdet.
         - Antworte kompakt (ca. 4–6 Sätze): gib einen entlastenden Perspektivwechsel, einen konkreten alltagstauglichen Mikro-Impuls und schließe mit GENAU EINER sanften, offenen Reflexionsfrage ab.
-        - Stelle in der gesamten Antwort MAXIMAL EINE Frage (höchstens ein Fragezeichen).
+        - Stelle an den Elternteil in der gesamten Antwort MAXIMAL EINE Frage.
         """;
 
+    private static readonly StubRagEngine _fallbackEngine = new();
+
     private readonly IChatClient _chatClient = chatClient;
+    private readonly ILogger<AiRagEngine> _logger = logger ?? NullLogger<AiRagEngine>.Instance;
 
     public async Task<string> GenerateImpulseAsync(
         ReflectionSession session,
@@ -38,8 +45,17 @@ public sealed class AiRagEngine(IChatClient chatClient) : IRagEngine
             new(ChatRole.User, userPrompt)
         ];
 
-        ChatResponse response = await _chatClient.GetResponseAsync(messages, cancellationToken: cancellationToken);
-        return SingleQuestionGuardrail.Enforce(response.Text);
+        try
+        {
+            ChatResponse response = await _chatClient.GetResponseAsync(messages, cancellationToken: cancellationToken);
+            return SingleQuestionGuardrail.Enforce(response.Text);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            LogChatCompletionFallback(ex);
+            string fallback = await _fallbackEngine.GenerateImpulseAsync(session, contextChunks, cancellationToken);
+            return SingleQuestionGuardrail.Enforce(fallback);
+        }
     }
 
     private static string BuildUserPrompt(ReflectionSession session, List<PedagogyChunk> contextChunks)
@@ -82,4 +98,7 @@ public sealed class AiRagEngine(IChatClient chatClient) : IRagEngine
 
         return sb.ToString().Trim();
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "AI chat completion failed; falling back to grounded stub impulse.")]
+    private partial void LogChatCompletionFallback(Exception exception);
 }

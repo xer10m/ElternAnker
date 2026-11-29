@@ -1,6 +1,59 @@
 @ElternAnker.Api_HostAddress = http://localhost:5013
 
-GET {{ElternAnker.Api_HostAddress}}/weatherforecast/
+### Ping
+GET {{ElternAnker.Api_HostAddress}}/api/ping
 Accept: application/json
 
-###
+### Get all persisted pedagogy chunks
+GET {{ElternAnker.Api_HostAddress}}/api/chunks
+Accept: application/json
+
+### Upload a single v2 pedagogy chunk
+POST {{ElternAnker.Api_HostAddress}}/api/chunks
+Content-Type: application/json
+
+{
+  "id": "autonomiephase-anziehen-wahlfreiheit",
+  "domain": "Child",
+  "topic": "Autonomiephase beim Anziehen liebevoll begleiten",
+  "minAgeYears": 2,
+  "maxAgeYears": 5,
+  "tags": ["autonomiephase", "anziehen", "kooperation"],
+  "situationTriggers": [
+    "Morgens beim Anziehen eskaliert es fast täglich und mein Kind wirft die Jacke weg."
+  ],
+  "coreConcept": "In der Autonomiephase erlebt das Kind Übergänge unter Zeitdruck schnell als Kontrollverlust. Begrenzte Wahlmöglichkeiten geben Selbstwirksamkeit zurück.",
+  "reframingPerspective": "Dein Kind bremst dich nicht absichtlich aus, sondern übt gerade, selbst wirksam zu sein.",
+  "actionableIdeas": [
+    "Biete zwei Optionen an: 'Möchtest du zuerst die Socken oder die Hose anziehen?'"
+  ],
+  "reflectionQuestion": "Wo könnte dein Kind morgen früh eine kleine Entscheidung selbst treffen?"
+}
+
+### Start a reflection session (optional childAgeYears: 0..18)
+# @name startSession
+POST {{ElternAnker.Api_HostAddress}}/api/sessions/start
+Content-Type: application/json
+
+{
+  "childId": null,
+  "childAgeYears": 4
+}
+
+### Send a chat turn in the started session
+@sessionId = {{startSession.response.body.sessionId}}
+POST {{ElternAnker.Api_HostAddress}}/api/sessions/{{sessionId}}/chat
+Content-Type: application/json
+
+{
+  "message": "Heute Morgen gab es beim Anziehen wieder ein riesiges Drama."
+}
+
+### Submit session feedback
+POST {{ElternAnker.Api_HostAddress}}/api/sessions/{{sessionId}}/feedback
+Content-Type: application/json
+
+{
+  "rating": 5,
+  "comment": "Sehr entlastender Impuls!"
+}

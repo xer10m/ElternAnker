@@ -176,7 +176,10 @@ public sealed partial class FilePedagogyVectorStore : IPedagogyVectorStore, IDis
                 if (chunkEmbedding is null && _embeddingGenerator is not null)
                 {
                     chunkEmbedding = await GenerateEmbeddingAsync(entry.Chunk.BuildSearchText(), cancellationToken);
-                    _entries[entry.Chunk.Id] = entry with { Embedding = chunkEmbedding };
+                    if (chunkEmbedding is not null)
+                    {
+                        await PersistBackfilledEmbeddingAsync(entry.Chunk, chunkEmbedding, cancellationToken);
+                    }
                 }
 
                 if (chunkEmbedding is not null &&
@@ -249,11 +252,42 @@ public sealed partial class FilePedagogyVectorStore : IPedagogyVectorStore, IDis
             return null;
         }
 
-        GeneratedEmbeddings<Embedding<float>> result = await _embeddingGenerator.GenerateAsync(
-            [text],
-            cancellationToken: cancellationToken);
+        try
+        {
+            GeneratedEmbeddings<Embedding<float>> result = await _embeddingGenerator.GenerateAsync(
+                [text],
+                cancellationToken: cancellationToken);
 
-        return result.Count > 0 ? result[0].Vector.ToArray() : null;
+            return result.Count > 0 ? result[0].Vector.ToArray() : null;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            LogEmbeddingFallback(ex);
+            return null;
+        }
+    }
+
+    private async Task PersistBackfilledEmbeddingAsync(
+        PedagogyChunk chunk,
+        float[] embedding,
+        CancellationToken cancellationToken)
+    {
+        await _writeLock.WaitAsync(cancellationToken);
+        try
+        {
+            if (_entries.TryGetValue(chunk.Id, out StoredChunkEntry? current) &&
+                current.Embedding is null &&
+                string.Equals(current.Chunk.ComputeContentHash(), chunk.ComputeContentHash(), StringComparison.Ordinal))
+            {
+                StoredChunkEntry updated = current with { Embedding = embedding };
+                await PersistEntryAsync(updated, cancellationToken);
+                _entries[chunk.Id] = updated;
+            }
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
     }
 
     private async Task PersistEntryAsync(StoredChunkEntry entry, CancellationToken cancellationToken)
@@ -435,4 +469,7 @@ public sealed partial class FilePedagogyVectorStore : IPedagogyVectorStore, IDis
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Chunk ID collision for '{OriginalId}' with different content; persisted under '{ResolvedId}'.")]
     private partial void LogChunkIdCollision(string originalId, string resolvedId);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Embedding generation failed; falling back to lexical scoring.")]
+    private partial void LogEmbeddingFallback(Exception exception);
 }

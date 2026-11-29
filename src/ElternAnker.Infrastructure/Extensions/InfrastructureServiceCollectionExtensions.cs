@@ -56,7 +56,7 @@ public static class InfrastructureServiceCollectionExtensions
                 ?? sp.GetRequiredService<ConfiguredAiClients>().ChatClient;
 
             return chatClient is not null
-                ? new AiRagEngine(chatClient)
+                ? new AiRagEngine(chatClient, sp.GetRequiredService<ILogger<AiRagEngine>>())
                 : new StubRagEngine();
         });
 

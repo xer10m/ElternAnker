@@ -60,7 +60,7 @@ Für einheitliche Workflows über Windows, Linux und CI stehen ein `Makefile` un
 Das Projekt folgt einer **Vertical Slice Architecture** (VSA):
 - Code ist nach **Features/Domänen** organisiert – **nicht** nach technischen Schichten (`Controllers/`, `Services/`).
 - Jedes Feature kapselt seinen eigenen Endpunkt, Handler, DTOs und Logik (z. B. `src/ElternAnker.Api/Features/Ping/`).
-- Shared Infrastructure liegt isoliert unter `src/ElternAnker.Api/Infrastructure/`.
+- Domänenmodelle, Abstraktionen und technische Adapter (VectorStore, AI/RAG, StateMachine) liegen isoliert im Projekt `src/ElternAnker.Infrastructure/`.
 
 ```
 ElternAnker/

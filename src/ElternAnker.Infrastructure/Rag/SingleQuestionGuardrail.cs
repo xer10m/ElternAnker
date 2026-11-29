@@ -1,14 +1,32 @@
 namespace ElternAnker.Infrastructure.Rag;
 
 /// <summary>
-/// Enforces the single-question guardrail so parents are never overwhelmed by multiple questions in one turn.
+/// Enforces the single-question guardrail so parents are never overwhelmed by multiple questions in one turn,
+/// while preserving quoted direct-speech example phrases addressed to the child (e.g. 'Magst du ...?').
 /// </summary>
 public static class SingleQuestionGuardrail
 {
     private static readonly char[] _statementDelimiters = ['.', '!', '\n'];
 
-    public static bool ContainsQuestion(string? text) =>
-        !string.IsNullOrWhiteSpace(text) && text.Contains('?', StringComparison.Ordinal);
+    public static bool ContainsQuestion(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return false;
+        }
+
+        ReadOnlySpan<char> span = text.AsSpan().Trim();
+        bool[] quotedMask = BuildQuotedMask(span);
+        for (int i = 0; i < span.Length; i++)
+        {
+            if (span[i] == '?' && !quotedMask[i])
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     public static string Enforce(string? text)
     {
@@ -18,28 +36,160 @@ public static class SingleQuestionGuardrail
         }
 
         string trimmed = text.Trim();
-        int firstQuestionMark = trimmed.IndexOf('?', StringComparison.Ordinal);
-        if (firstQuestionMark < 0)
+        ReadOnlySpan<char> span = trimmed.AsSpan();
+        bool[] quotedMask = BuildQuotedMask(span);
+
+        List<int> unquotedQuestions = [];
+        for (int i = 0; i < span.Length; i++)
+        {
+            if (span[i] == '?' && !quotedMask[i])
+            {
+                unquotedQuestions.Add(i);
+            }
+        }
+
+        if (unquotedQuestions.Count <= 1)
         {
             return trimmed;
         }
 
-        int lastQuestionMark = trimmed.LastIndexOf('?');
-        if (lastQuestionMark == firstQuestionMark)
+        int firstQuestionMark = unquotedQuestions[0];
+        int lastQuestionMark = unquotedQuestions[^1];
+
+        // If declarative coaching prose follows an opening rhetorical question, neutralize earlier unquoted '?'
+        // while keeping quoted child-directed questions and the final reflection question intact.
+        if (ContainsUnquotedDelimiter(span, quotedMask, firstQuestionMark + 1, lastQuestionMark))
         {
-            return trimmed;
+            char[] buffer = trimmed.ToCharArray();
+            for (int i = 0; i < unquotedQuestions.Count - 1; i++)
+            {
+                buffer[unquotedQuestions[i]] = '.';
+            }
+
+            return new string(buffer).Trim();
         }
 
-        // If declarative coaching prose follows an opening rhetorical question, neutralize earlier '?'
-        // so the coaching body and final reflection question remain intact.
-        ReadOnlySpan<char> between = trimmed.AsSpan(firstQuestionMark + 1, lastQuestionMark - firstQuestionMark - 1);
-        if (between.IndexOfAny(_statementDelimiters) >= 0)
-        {
-            string prefix = trimmed[..lastQuestionMark].Replace('?', '.');
-            return $"{prefix}{trimmed[lastQuestionMark..]}".Trim();
-        }
-
-        // Otherwise, stacked trailing questions: keep up to and including the first question.
+        // Otherwise, stacked trailing parent questions: keep up to and including the first unquoted question.
         return trimmed[..(firstQuestionMark + 1)].Trim();
     }
+
+    private static bool ContainsUnquotedDelimiter(
+        ReadOnlySpan<char> text,
+        bool[] quotedMask,
+        int startInclusive,
+        int endExclusive)
+    {
+        for (int i = startInclusive; i < endExclusive; i++)
+        {
+            if (!quotedMask[i] && _statementDelimiters.Contains(text[i]))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool[] BuildQuotedMask(ReadOnlySpan<char> text)
+    {
+        bool[] mask = new bool[text.Length];
+        int i = 0;
+
+        while (i < text.Length)
+        {
+            char c = text[i];
+            int closeIndex = c switch
+            {
+                '"' => FindClosingChar(text, i + 1, '"'),
+                '„' => FindClosingAny(text, i + 1, '“', '”', '"'),
+                '“' => FindClosingChar(text, i + 1, '”'),
+                '»' => FindClosingChar(text, i + 1, '«'),
+                '«' => FindClosingChar(text, i + 1, '»'),
+                '‚' => FindClosingAny(text, i + 1, '‘', '’', '\''),
+                '‘' => FindClosingChar(text, i + 1, '’'),
+                '\'' when IsOpeningSingleQuote(text, i) => FindClosingSingleQuote(text, i + 1),
+                _ => -1
+            };
+
+            if (closeIndex > i)
+            {
+                for (int k = i; k <= closeIndex; k++)
+                {
+                    mask[k] = true;
+                }
+
+                i = closeIndex + 1;
+            }
+            else
+            {
+                i++;
+            }
+        }
+
+        return mask;
+    }
+
+    private static int FindClosingChar(ReadOnlySpan<char> text, int startIndex, char closing)
+    {
+        for (int i = startIndex; i < text.Length; i++)
+        {
+            if (text[i] == '\n')
+            {
+                return -1;
+            }
+
+            if (text[i] == closing)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private static int FindClosingAny(ReadOnlySpan<char> text, int startIndex, char c1, char c2, char c3)
+    {
+        for (int i = startIndex; i < text.Length; i++)
+        {
+            char ch = text[i];
+            if (ch == '\n')
+            {
+                return -1;
+            }
+
+            if (ch == c1 || ch == c2 || ch == c3)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private static bool IsOpeningSingleQuote(ReadOnlySpan<char> text, int index) =>
+        index == 0 || !char.IsLetterOrDigit(text[index - 1]);
+
+    private static int FindClosingSingleQuote(ReadOnlySpan<char> text, int startIndex)
+    {
+        for (int i = startIndex; i < text.Length; i++)
+        {
+            if (text[i] == '\n')
+            {
+                return -1;
+            }
+
+            if (text[i] == '\'' && !IsInWordApostrophe(text, i))
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private static bool IsInWordApostrophe(ReadOnlySpan<char> text, int index) =>
+        index > 0 &&
+        index + 1 < text.Length &&
+        char.IsLetterOrDigit(text[index - 1]) &&
+        char.IsLetterOrDigit(text[index + 1]);
 }

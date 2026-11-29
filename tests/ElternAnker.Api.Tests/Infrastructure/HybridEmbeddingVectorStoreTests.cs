@@ -113,6 +113,89 @@ public sealed class HybridEmbeddingVectorStoreTests : IDisposable
         (await readerFallback.GetAllAsync()).Single().Id.ShouldBe(chunk.Id);
     }
 
+    [Fact]
+    public async Task SearchAsync_WhenChunkWasUploadedWithoutEmbeddings_BackfillsAndPersistsEmbeddingToDisk()
+    {
+        // Arrange - upload chunks while no embedding generator is configured
+        PedagogyChunk target = TestChunks.Create(
+            id: "backfill-klassenclown",
+            topic: "Klassenclown begleiten",
+            minAgeYears: 6,
+            maxAgeYears: 10,
+            tags: ["humor", "schule"],
+            situationTriggers: ["Mein Kind macht im Unterricht ständig Faxen."]);
+        PedagogyChunk distractor = TestChunks.ToothbrushingDistractor("backfill-distraktor");
+
+        using (FilePedagogyVectorStore storeWithoutAi = new(_testDirectory))
+        {
+            await storeWithoutAi.AddOrUpdateAsync(distractor);
+            await storeWithoutAi.AddOrUpdateAsync(target);
+        }
+
+        int embedCalls = 0;
+        using FakeEmbeddingGenerator fakeEmbeddings = new(text =>
+        {
+            embedCalls++;
+            return text.Contains("Klassenclown", StringComparison.OrdinalIgnoreCase) ||
+                   text.Contains("Kasper", StringComparison.OrdinalIgnoreCase)
+                ? [1f, 0f, 0f]
+                : [0f, 1f, 0f];
+        });
+
+        // Act 1 - first search with AI computes query + 2 missing chunk embeddings and persists them
+        using (FilePedagogyVectorStore storeWithAi = new(_testDirectory, embeddingGenerator: fakeEmbeddings))
+        {
+            IReadOnlyList<PedagogyChunk> hits = await storeWithAi.SearchAsync("Kasper in der Klasse", ageYears: 8, limit: 1);
+            hits.Single().Id.ShouldBe(target.Id);
+        }
+
+        embedCalls.ShouldBe(3); // 1 query + 2 backfilled chunks
+
+        string persistedJson = await File.ReadAllTextAsync(Path.Combine(_testDirectory, $"{target.Id}.json"));
+        using JsonDocument doc = JsonDocument.Parse(persistedJson);
+        doc.RootElement.TryGetProperty("embedding", out JsonElement embProp).ShouldBeTrue();
+        embProp.GetArrayLength().ShouldBe(3);
+
+        // Act 2 - restarting the store reuses persisted embeddings (only 1 call for the new query)
+        using (FilePedagogyVectorStore restartedStore = new(_testDirectory, embeddingGenerator: fakeEmbeddings))
+        {
+            IReadOnlyList<PedagogyChunk> hits = await restartedStore.SearchAsync("Kasper in der Klasse", ageYears: 8, limit: 1);
+            hits.Single().Id.ShouldBe(target.Id);
+        }
+
+        embedCalls.ShouldBe(4);
+    }
+
+    [Fact]
+    public async Task AddOrUpdateAndSearch_WhenEmbeddingGeneratorThrows_FallsBackToLexicalSearch()
+    {
+        // Arrange - provider throws transient network/rate-limit error
+        using FakeEmbeddingGenerator failingEmbeddings = new(_ =>
+            throw new HttpRequestException("Simulated embedding endpoint outage"));
+
+        using FilePedagogyVectorStore store = new(_testDirectory, embeddingGenerator: failingEmbeddings);
+
+        PedagogyChunk target = TestChunks.Create(
+            id: "ausfall-zahnputzen",
+            topic: "Zähneputzen spielerisch begleiten",
+            minAgeYears: 2,
+            maxAgeYears: 5,
+            tags: ["zähneputzen", "zahnbürste"],
+            situationTriggers: ["Jeden Abend gibt es Tränen beim Zähneputzen."]);
+
+        await store.AddOrUpdateAsync(TestChunks.HomeworkDistractor("ausfall-distraktor-1"));
+        await store.AddOrUpdateAsync(target);
+
+        // Act
+        IReadOnlyList<PedagogyChunk> results = await store.SearchAsync(
+            "Tränen beim Zähneputzen am Abend",
+            ageYears: 3,
+            limit: 1);
+
+        // Assert - falls back cleanly to lexical + age scoring instead of throwing 500
+        results.Single().Id.ShouldBe(target.Id);
+    }
+
     internal sealed class FakeEmbeddingGenerator(Func<string, float[]> vectorFactory)
         : IEmbeddingGenerator<string, Embedding<float>>
     {

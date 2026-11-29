@@ -50,14 +50,16 @@ Jedes Feld im Ziel-Schema erfüllt gezielt entweder eine **Filter-**, **Retrieva
 
 ---
 
-## 3. Technische Verarbeitung im Backend (Richtlinien für Retrieval & Import)
+## 3. Technische Verarbeitung im Backend (vgl. [ADR-0003](adr/0003-chunk-v2-and-hybrid-ai-rag.md))
 
 1. **Getrennte Verwendung für Suche vs. LLM-Prompt:**
-   * **Such-/Embedding-Text:** Kombiniert `topic`, `tags`, `situationTriggers` und `coreConcept`. So greifen sowohl Alltagsbeschreibungen (*„trauriger Smiley im Heft“*) als auch Konzepte (*„Konditionierung“, „Selbstwert“*).
-   * **Prompt-Kontext im Coaching-Turn:** Übergibt primär `coreConcept`, `reframingPerspective`, `actionableIdeas` und `reflectionQuestion` (~200–250 Tokens pro Chunk).
+   * **Such-/Embedding-Text (`PedagogyChunk.BuildSearchText()`):** Kombiniert `topic`, `tags`, `situationTriggers` und `coreConcept`. So greifen sowohl Alltagsbeschreibungen (*„trauriger Smiley im Heft“*) als auch Konzepte (*„Konditionierung“, „Selbstwert“*).
+   * **Prompt-Kontext im Coaching-Turn (`PedagogyChunk.ToCoachingContext()`):** Übergibt ausschließlich `coreConcept`, `reframingPerspective`, `actionableIdeas` und `reflectionQuestion` (~200–250 Tokens pro Chunk) ohne Retrieval-Metadaten.
 2. **Kollisionsschutz bei `id` über viele Folgen hinweg:**
    * Da einzelne Extraktionsläufe frühere Folgen nicht kennen, können ähnliche Themen über 50+ Podcast-Folgen identische Slugs erzeugen.
-   * Beim Batch-Import ins Backend muss daher geprüft werden, ob eine `id` bereits mit abweichendem Inhalt existiert (ggf. automatisches Anhängen eines kurzen Suffixes/Hashes wie `-02` bzw. Content-Hash), damit bestehende Chunks niemals stillschweigend überschrieben werden.
+   * `FilePedagogyVectorStore` berechnet beim Upload einen deterministischen SHA-256-Content-Hash: Identischer Inhalt wird idempotent aktualisiert; abweichender Inhalt unter derselben `id` erhält automatisch das Suffix `{id}-{8-char-hash}`, sodass bestehende Chunks niemals stillschweigend überschrieben werden.
+3. **Zitatsichere Single-Question-Guardrail:**
+   * Wörtliche Beispielsätze ans Kind in `actionableIdeas` dürfen Fragezeichen in Anführungszeichen enthalten (`'…?'`, `„…?“`); `SingleQuestionGuardrail` ignoriert Fragezeichen innerhalb geschlossener Zitate und begrenzt nur direkte Fragen an den Elternteil auf maximal eine pro Turn.
 
 ---
 
