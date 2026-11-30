@@ -25,11 +25,18 @@ public static class InfrastructureServiceCollectionExtensions
                 $"{VectorStoreOptions.StoragePathKey} must not be empty.")
             .ValidateOnStart();
 
+        services.AddOptions<SessionStoreOptions>()
+            .BindConfiguration(SessionStoreOptions.SectionName)
+            .Validate(
+                options => !string.IsNullOrWhiteSpace(options.StoragePath),
+                $"{SessionStoreOptions.StoragePathKey} must not be empty.")
+            .ValidateOnStart();
+
         services.AddOptions<AiOptions>()
             .BindConfiguration(AiOptions.SectionName)
             .Validate(
                 AiOptions.IsValid,
-                $"{AiOptions.SectionName} configuration is invalid (Endpoint must be an absolute HTTP(S) URI, and ChatModel/EmbeddingModel are required when ApiKey is set).")
+                $"{AiOptions.SectionName} configuration is invalid (Endpoint must be an absolute HTTP(S) URI, and ChatModel/EmbeddingModel are required when ApiKey or Endpoint is set).")
             .ValidateOnStart();
 
         services.AddSingleton<ConfiguredAiClients>();
@@ -47,7 +54,7 @@ public static class InfrastructureServiceCollectionExtensions
                 embeddingGenerator);
         });
 
-        services.AddSingleton<ISessionStore, InMemorySessionStore>();
+        services.AddSingleton<ISessionStore, FileSessionStore>();
 
         services.AddScoped<IRagEngine>(sp =>
         {
@@ -70,12 +77,13 @@ public static class InfrastructureServiceCollectionExtensions
         public ConfiguredAiClients(IOptions<AiOptions> options, ILoggerFactory loggerFactory)
         {
             AiOptions value = options.Value;
-            if (!value.IsConfigured)
+            string? resolvedApiKey = value.ResolveApiKey();
+            if (!value.IsConfigured || string.IsNullOrWhiteSpace(resolvedApiKey))
             {
                 return;
             }
 
-            ApiKeyCredential credential = new(value.ApiKey!);
+            ApiKeyCredential credential = new(resolvedApiKey);
             OpenAIClient openAiClient = string.IsNullOrWhiteSpace(value.Endpoint)
                 ? new OpenAIClient(credential)
                 : new OpenAIClient(credential, new OpenAIClientOptions
@@ -87,14 +95,14 @@ public static class InfrastructureServiceCollectionExtensions
                 .GetChatClient(value.ChatModel)
                 .AsIChatClient()
                 .AsBuilder()
-                .UseOpenTelemetry(loggerFactory)
+                .UseOpenTelemetry(loggerFactory, sourceName: AiOptions.TelemetrySourceName)
                 .Build();
 
             EmbeddingGenerator = openAiClient
                 .GetEmbeddingClient(value.EmbeddingModel)
                 .AsIEmbeddingGenerator()
                 .AsBuilder()
-                .UseOpenTelemetry(loggerFactory)
+                .UseOpenTelemetry(loggerFactory, sourceName: AiOptions.TelemetrySourceName)
                 .Build();
         }
 

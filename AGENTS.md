@@ -105,6 +105,7 @@ ElternAnker/
 │       │   ├── Ping/
 │       │   │   └── PingEndpoint.cs
 │       │   └── Sessions/
+│       │       ├── GetStatus/
 │       │       ├── StartSession/
 │       │       ├── Chat/
 │       │       ├── Feedback/
@@ -125,6 +126,7 @@ ElternAnker/
 │       │   │   └── PedagogyChunkValidatorTests.cs
 │       │   ├── AiRagEngineTests.cs
 │       │   ├── FilePedagogyVectorStoreTests.cs
+│       │   ├── FileSessionStoreTests.cs
 │       │   └── HybridEmbeddingVectorStoreTests.cs
 │       └── Features/
 │           ├── Chunks/
@@ -135,9 +137,9 @@ ElternAnker/
 │           │   └── PingEndpointTests.cs
 │           └── Sessions/
 │               ├── AiCoachingIntegrationTests.cs
+│               ├── GetStatusEndpointTests.cs
 │               ├── StartSessionEndpointTests.cs
 │               ├── ChatEndpointTests.cs
-│               ├── ChunkRetrievalChatTests.cs
 │               ├── FeedbackEndpointTests.cs
 │               └── DialogStateMachineTests.cs
 ├── docs/
@@ -145,7 +147,8 @@ ElternAnker/
 │   │   ├── 0000-adr-template.md
 │   │   ├── 0001-vertical-slice-and-aspire.md
 │   │   ├── 0002-infrastructure-separation-and-ai-reflection-engine.md
-│   │   └── 0003-chunk-v2-and-hybrid-ai-rag.md
+│   │   ├── 0003-chunk-v2-and-hybrid-ai-rag.md
+│   │   └── 0004-four-turn-coaching-arc-and-file-session-store.md
 │   ├── examples/
 │   │   └── sample-chunks.json
 │   ├── prompts/

@@ -22,10 +22,12 @@ public static class FeedbackEndpoint
                 ? TypedResults.Ok(result.Response)
                 : TypedResults.Problem(
                     detail: result.ErrorMessage,
-                    statusCode: StatusCodes.Status404NotFound);
+                    statusCode: result.ErrorStatusCode ?? StatusCodes.Status400BadRequest);
         })
         .WithName("SubmitFeedback")
-        .WithSummary("Records user feedback for a completed reflection session");
+        .WithSummary("Records user feedback for a completed reflection session")
+        .ProducesProblem(StatusCodes.Status400BadRequest)
+        .ProducesProblem(StatusCodes.Status404NotFound);
 
         return group;
     }
@@ -37,10 +39,15 @@ public sealed record FeedbackCommand(Guid SessionId, int Rating, string? Comment
 
 public sealed record FeedbackResponse(Guid SessionId, string Message);
 
-public sealed record FeedbackResult(bool IsSuccess, FeedbackResponse? Response, string? ErrorMessage = null)
+public sealed record FeedbackResult(
+    bool IsSuccess,
+    FeedbackResponse? Response,
+    string? ErrorMessage = null,
+    int? ErrorStatusCode = null)
 {
     public static FeedbackResult Success(FeedbackResponse response) => new(true, response);
-    public static FeedbackResult NotFound(string message) => new(false, null, message);
+    public static FeedbackResult Invalid(string message) => new(false, null, message, StatusCodes.Status400BadRequest);
+    public static FeedbackResult NotFound(string message) => new(false, null, message, StatusCodes.Status404NotFound);
 }
 
 public sealed class FeedbackHandler(ISessionStore sessionStore)
@@ -52,18 +59,34 @@ public sealed class FeedbackHandler(ISessionStore sessionStore)
         FeedbackCommand command,
         CancellationToken cancellationToken = default)
     {
+        if (command.Rating is < SessionFeedback.MinRating or > SessionFeedback.MaxRating)
+        {
+            return FeedbackResult.Invalid(string.Create(
+                CultureInfo.InvariantCulture,
+                $"{nameof(FeedbackRequest.Rating)} must be between {SessionFeedback.MinRating} and {SessionFeedback.MaxRating}."));
+        }
+
         ReflectionSession? session = await _sessionStore.GetSessionAsync(command.SessionId, cancellationToken);
         if (session is null)
         {
             return FeedbackResult.NotFound(string.Create(CultureInfo.InvariantCulture, $"Session with ID '{command.SessionId}' was not found."));
         }
 
-        session.ConversationHistory.Add(new ChatMessage(
-            ChatRoles.System,
-            string.Create(CultureInfo.InvariantCulture, $"Feedback received: Rating {command.Rating}/5, Comment: {command.Comment ?? "None"}"),
-            DateTimeOffset.UtcNow));
+        string? normalizedComment = string.IsNullOrWhiteSpace(command.Comment)
+            ? null
+            : command.Comment.Trim();
 
-        ReflectionSession updatedSession = session with { CurrentState = SessionState.AwaitingFeedback };
+        SessionFeedback feedback = new(
+            Rating: command.Rating,
+            Comment: normalizedComment,
+            SubmittedAtUtc: DateTimeOffset.UtcNow);
+
+        ReflectionSession updatedSession = session with
+        {
+            CurrentState = SessionState.AwaitingFeedback,
+            Feedback = feedback
+        };
+
         await _sessionStore.SaveSessionAsync(updatedSession, cancellationToken);
 
         FeedbackResponse response = new(

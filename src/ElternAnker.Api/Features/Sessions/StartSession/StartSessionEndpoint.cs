@@ -24,7 +24,8 @@ public static class StartSessionEndpoint
                     statusCode: StatusCodes.Status400BadRequest);
         })
         .WithName("StartSession")
-        .WithSummary("Starts a new reflection session for a child profile");
+        .WithSummary("Starts a new reflection session for a child profile")
+        .ProducesProblem(StatusCodes.Status400BadRequest);
 
         return group;
     }

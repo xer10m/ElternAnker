@@ -4,6 +4,10 @@
 GET {{ElternAnker.Api_HostAddress}}/api/ping
 Accept: application/json
 
+### Coaching Mode Status (AI active vs. Offline Fallback)
+GET {{ElternAnker.Api_HostAddress}}/api/sessions/status
+Accept: application/json
+
 ### Get all persisted pedagogy chunks
 GET {{ElternAnker.Api_HostAddress}}/api/chunks
 Accept: application/json
@@ -40,16 +44,40 @@ Content-Type: application/json
   "childAgeYears": 4
 }
 
-### Send a chat turn in the started session
+### Turn 1: CollectingContext -> HypothesisFallback (Clarifying focus question)
 @sessionId = {{startSession.response.body.sessionId}}
 POST {{ElternAnker.Api_HostAddress}}/api/sessions/{{sessionId}}/chat
 Content-Type: application/json
 
 {
-  "message": "Heute Morgen gab es beim Anziehen wieder ein riesiges Drama."
+  "message": "Heute Morgen gab es beim Anziehen wieder ein riesiges Drama und die Jacke flog quer durch den Flur."
 }
 
-### Submit session feedback
+### Turn 2: HypothesisFallback -> DeliveringImpulse (Grounded need hypothesis)
+POST {{ElternAnker.Api_HostAddress}}/api/sessions/{{sessionId}}/chat
+Content-Type: application/json
+
+{
+  "message": "Am meisten stresst mich der Zeitdruck und dass ich am Ende selbst laut geworden bin."
+}
+
+### Turn 3: DeliveringImpulse -> Reflecting (Coaching impulse + reflection question)
+POST {{ElternAnker.Api_HostAddress}}/api/sessions/{{sessionId}}/chat
+Content-Type: application/json
+
+{
+  "message": "Ja, das klingt total stimmig."
+}
+
+### Turn 4: Reflecting -> AwaitingFeedback (Parent's answer -> warm question-free closing)
+POST {{ElternAnker.Api_HostAddress}}/api/sessions/{{sessionId}}/chat
+Content-Type: application/json
+
+{
+  "message": "Morgen früh könnte mein Kind selbst aussuchen, ob zuerst die Socken oder die Hose dran sind."
+}
+
+### Submit session feedback (rating: 1..5, persisted in data/sessions/{sessionId}.json)
 POST {{ElternAnker.Api_HostAddress}}/api/sessions/{{sessionId}}/feedback
 Content-Type: application/json
 

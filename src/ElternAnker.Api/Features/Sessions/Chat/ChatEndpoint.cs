@@ -25,7 +25,8 @@ public static class ChatEndpoint
                     statusCode: StatusCodes.Status404NotFound);
         })
         .WithName("ChatSession")
-        .WithSummary("Processes a conversational turn in a reflection session");
+        .WithSummary("Processes a conversational turn in a reflection session")
+        .ProducesProblem(StatusCodes.Status404NotFound);
 
         return group;
     }

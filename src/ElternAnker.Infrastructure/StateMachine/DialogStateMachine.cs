@@ -9,6 +9,14 @@ public sealed class DialogStateMachine(
     IPedagogyVectorStore vectorStore,
     IRagEngine ragEngine) : IDialogStateMachine
 {
+    private const int DefaultSearchLimit = 2;
+
+    private const string FallbackImpulseQuestion =
+        "Wie klingt dieser Gedanke für deinen Alltag?";
+
+    private const string FallbackImpulseFull =
+        $"Hinter herausforderndem Verhalten steht oft ein ungestilltes Bedürfnis nach Nähe oder Autonomie. {FallbackImpulseQuestion}";
+
     private readonly IPedagogyVectorStore _vectorStore = vectorStore;
     private readonly IRagEngine _ragEngine = ragEngine;
 
@@ -23,40 +31,66 @@ public sealed class DialogStateMachine(
         string assistantMessage;
         SessionState nextState;
         string? selectedImpulse = session.SelectedImpulse;
+        IReadOnlyList<string> retrievedChunkIds = session.RetrievedChunkIds;
 
-        // 2. Handle state transitions with single-question guardrail
+        // 2. Handle 4-turn state transitions with single-question / zero-question guardrails
         switch (session.CurrentState)
         {
             case SessionState.CollectingContext:
-                assistantMessage = "Ich höre, wie herausfordernd diese Situation war. Welcher Moment davon belastet dich im Rückblick am meisten?";
+                string rawClarifying = await _ragEngine.GenerateClarifyingQuestionAsync(session, cancellationToken);
+                assistantMessage = EnsureSingleQuestion(
+                    rawClarifying,
+                    StubRagEngine.DefaultClarifyingQuestion,
+                    StubRagEngine.DefaultClarifyingFocusQuestion,
+                    separator: " ");
                 nextState = SessionState.HypothesisFallback;
                 break;
 
             case SessionState.HypothesisFallback:
-                assistantMessage = "Oft suchen Kinder nach einem anstrengenden Tag auf diese Weise wieder Halt und Bindung. Klingt das für dich stimmig?";
+                string hypothesisQuery = BuildUserContextQuery(session.ConversationHistory);
+                IReadOnlyList<PedagogyChunk> hypothesisChunks = await _vectorStore.SearchAsync(
+                    hypothesisQuery,
+                    session.ChildAgeYears,
+                    limit: DefaultSearchLimit,
+                    cancellationToken);
+                string rawHypothesis = await _ragEngine.GenerateHypothesisAsync(session, hypothesisChunks, cancellationToken);
+                assistantMessage = EnsureSingleQuestion(
+                    rawHypothesis,
+                    StubRagEngine.DefaultHypothesis,
+                    StubRagEngine.DefaultHypothesisConfirmationQuestion,
+                    separator: " ");
                 nextState = SessionState.DeliveringImpulse;
                 break;
 
             case SessionState.DeliveringImpulse:
-                string aggregatedQuery = BuildUserContextQuery(session.ConversationHistory);
-                IReadOnlyList<PedagogyChunk> chunks = await _vectorStore.SearchAsync(
-                    aggregatedQuery,
+                string impulseQuery = BuildUserContextQuery(session.ConversationHistory);
+                IReadOnlyList<PedagogyChunk> impulseChunks = await _vectorStore.SearchAsync(
+                    impulseQuery,
                     session.ChildAgeYears,
-                    limit: 2,
+                    limit: DefaultSearchLimit,
                     cancellationToken);
-                string rawImpulse = await _ragEngine.GenerateImpulseAsync(session, chunks.ToList(), cancellationToken);
-                string impulse = SingleQuestionGuardrail.Enforce(rawImpulse);
-                selectedImpulse = impulse;
-                assistantMessage = string.IsNullOrWhiteSpace(impulse)
-                    ? "Hinter herausforderndem Verhalten steht oft ein ungestilltes Bedürfnis nach Nähe oder Autonomie. Wie klingt dieser Gedanke für deinen Alltag?"
-                    : SingleQuestionGuardrail.ContainsQuestion(impulse)
-                        ? impulse
-                        : string.Create(CultureInfo.InvariantCulture, $"{impulse}\n\nWie klingt dieser Gedanke für deinen Alltag?");
+                retrievedChunkIds = impulseChunks.Select(c => c.Id).ToList();
+                string rawImpulse = await _ragEngine.GenerateImpulseAsync(session, impulseChunks.ToList(), cancellationToken);
+                assistantMessage = EnsureSingleQuestion(
+                    rawImpulse,
+                    FallbackImpulseFull,
+                    FallbackImpulseQuestion,
+                    separator: "\n\n");
+                selectedImpulse = assistantMessage;
+                nextState = SessionState.Reflecting;
+                break;
+
+            case SessionState.Reflecting:
+                string rawClosing = await _ragEngine.GenerateClosingAsync(session, cancellationToken);
+                string strippedClosing = SingleQuestionGuardrail.StripQuestions(rawClosing);
+                assistantMessage = string.IsNullOrWhiteSpace(strippedClosing)
+                    ? StubRagEngine.DefaultClosing
+                    : strippedClosing;
                 nextState = SessionState.AwaitingFeedback;
                 break;
 
             case SessionState.AwaitingFeedback:
-                assistantMessage = "Vielen Dank für deine Reflexion heute Abend. Nimm dir einen Moment für dich – du begleitest dein Kind mit viel Fürsorge.";
+                assistantMessage = StubRagEngine.DefaultClosing;
                 nextState = SessionState.AwaitingFeedback;
                 break;
 
@@ -72,10 +106,28 @@ public sealed class DialogStateMachine(
         ReflectionSession updatedSession = session with
         {
             CurrentState = nextState,
-            SelectedImpulse = selectedImpulse
+            SelectedImpulse = selectedImpulse,
+            RetrievedChunkIds = retrievedChunkIds
         };
 
         return new DialogTurnResult(updatedSession, assistantMessage);
+    }
+
+    private static string EnsureSingleQuestion(
+        string rawMessage,
+        string fallbackWhenEmpty,
+        string fallbackQuestion,
+        string separator)
+    {
+        string enforced = SingleQuestionGuardrail.Enforce(rawMessage);
+        if (string.IsNullOrWhiteSpace(enforced))
+        {
+            return fallbackWhenEmpty;
+        }
+
+        return SingleQuestionGuardrail.ContainsQuestion(enforced)
+            ? enforced
+            : string.Create(CultureInfo.InvariantCulture, $"{enforced}{separator}{fallbackQuestion}");
     }
 
     private static string BuildUserContextQuery(IReadOnlyList<ChatMessage> history) =>
@@ -85,4 +137,3 @@ public sealed class DialogStateMachine(
                 .Where(m => string.Equals(m.Role, ChatRoles.User, StringComparison.Ordinal))
                 .Select(m => m.Content));
 }
-

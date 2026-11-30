@@ -1,10 +1,14 @@
 using System.Net;
 using System.Net.Http.Json;
+using ElternAnker.Api.Features.Sessions;
 using ElternAnker.Api.Features.Sessions.Chat;
+using ElternAnker.Api.Features.Sessions.GetStatus;
 using ElternAnker.Api.Features.Sessions.StartSession;
 using ElternAnker.Api.Tests.Infrastructure;
 using ElternAnker.Api.Tests.TestData;
+using ElternAnker.Infrastructure.Abstractions;
 using ElternAnker.Infrastructure.Domain;
+using ElternAnker.Infrastructure.Rag;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -22,7 +26,7 @@ public sealed class AiCoachingIntegrationTests : IClassFixture<ElternAnkerApiFac
         _baseFactory = baseFactory;
 
     [Fact]
-    public async Task ChatFlow_WithFakeEmbeddingsAndFakeChatClient_UsesHybridSearchAndSingleQuestionGuardrail()
+    public async Task ChatFlow_WithFakeEmbeddingsAndFakeChatClient_CompletesFourTurnArcWithGroundedHypothesisAndQuestionFreeClosing()
     {
         // Arrange - swap in deterministic offline AI fakes via WithWebHostBuilder
         using HybridEmbeddingVectorStoreTests.FakeEmbeddingGenerator fakeEmbeddings = new(text =>
@@ -41,8 +45,18 @@ public sealed class AiCoachingIntegrationTests : IClassFixture<ElternAnkerApiFac
             return [0f, 0f, 1f];
         });
 
-        using AiRagEngineTests.FakeChatClient fakeChat = new(
-            "Dein Kind sucht mit seinem Humor echte Verbindung. Würdige zuerst seine Fröhlichkeit. Welches Bedürfnis nach Zugehörigkeit spürst du dahinter? Und willst du morgen mit der Lehrkraft reden?");
+        int callCount = 0;
+        using AiRagEngineTests.FakeChatClient fakeChat = new(_ =>
+        {
+            callCount++;
+            return callCount switch
+            {
+                1 => "Das klingt nach einem sehr fordernden Schultag. Was genau hat dich am meisten gestresst? Und wie lange geht das schon so?",
+                2 => "Hinter dem Kaspertheater steckt oft ein starker Wunsch nach Zugehörigkeit. Klingt das für euch stimmig?",
+                3 => "Dein Kind sucht mit seinem Humor echte Verbindung. Würdige zuerst seine Fröhlichkeit. Welches Bedürfnis nach Zugehörigkeit spürst du dahinter? Und willst du morgen mit der Lehrkraft reden?",
+                _ => "Das ist ein wunderbarer, liebevoller Blick auf dein Kind für heute Abend. Du begleitest es mit viel Herz. Möchtest du morgen direkt etwas ausprobieren?"
+            };
+        });
 
         using var factory = _baseFactory.WithWebHostBuilder(builder =>
             builder.ConfigureServices(services =>
@@ -56,6 +70,13 @@ public sealed class AiCoachingIntegrationTests : IClassFixture<ElternAnkerApiFac
 
         using HttpClient client = factory.CreateClient();
 
+        // Verify /api/sessions/status reports AI active with injected IChatClient
+        CoachingStatusResponse? status = await client.GetFromJsonAsync<CoachingStatusResponse>($"{SessionsRoutes.Base}{SessionsRoutes.Status}");
+        status.ShouldNotBeNull();
+        status.IsAiActive.ShouldBeTrue();
+        status.ActiveModeLabel.ShouldBe(GetStatusHandler.AiModeLabel);
+        status.ChatModel.ShouldNotBeNullOrWhiteSpace();
+
         PedagogyChunk target = TestChunks.Create(
             id: "ai-flow-klassenclown",
             topic: "Klassenclown als Stärke",
@@ -63,14 +84,18 @@ public sealed class AiCoachingIntegrationTests : IClassFixture<ElternAnkerApiFac
             maxAgeYears: 10,
             tags: ["humor", "klassenclown"],
             situationTriggers: ["Im Unterricht bringt mein Kind alle zum Lachen."],
-            coreConcept: "AI-TARGET-CORE-CONCEPT");
+            coreConcept: "AI-TARGET-CORE-CONCEPT",
+            reframingPerspective: "AI-TARGET-REFRAMING");
+
+        PedagogyChunk distractor1 = TestChunks.ToothbrushingDistractor("ai-dist-1");
+        PedagogyChunk distractor2 = TestChunks.HomeworkDistractor("ai-dist-2");
 
         HttpResponseMessage upload = await client.PostAsJsonAsync(
             "/api/chunks/batch",
-            new[] { TestChunks.ToothbrushingDistractor("ai-dist-1"), TestChunks.HomeworkDistractor("ai-dist-2"), target });
+            new[] { distractor1, distractor2, target });
         upload.StatusCode.ShouldBe(HttpStatusCode.OK);
 
-        // Act - Turn 1 has ZERO lexical overlap ("Kaspertheater"), Turn 3 is a short confirmation
+        // Act - Start session (age 8)
         HttpResponseMessage startResp = await client.PostAsJsonAsync(
             "/api/sessions/start",
             new StartSessionRequest(ChildAgeYears: 8));
@@ -78,22 +103,56 @@ public sealed class AiCoachingIntegrationTests : IClassFixture<ElternAnkerApiFac
         StartSessionResponse? start = await startResp.Content.ReadFromJsonAsync<StartSessionResponse>();
         start.ShouldNotBeNull();
 
-        await client.PostAsJsonAsync($"/api/sessions/{start.SessionId}/chat", new ChatRequest("Heute gab es wieder nur Kaspertheater."));
-        await client.PostAsJsonAsync($"/api/sessions/{start.SessionId}/chat", new ChatRequest("Das zehrt an meinen Nerven."));
-        HttpResponseMessage turn3Resp = await client.PostAsJsonAsync($"/api/sessions/{start.SessionId}/chat", new ChatRequest("Ja, genau."));
-        turn3Resp.StatusCode.ShouldBe(HttpStatusCode.OK);
+        // Turn 1: CollectingContext -> HypothesisFallback (zero lexical overlap: "Kaspertheater")
+        ApiChatResponse turn1 = await SendChatAsync(client, start.SessionId, "Heute gab es wieder nur Kaspertheater.");
+        turn1.State.ShouldBe(SessionState.HypothesisFallback);
+        turn1.AssistantMessage.Count(c => c == '?').ShouldBe(1);
+        turn1.AssistantMessage.ShouldNotContain("Und wie lange geht das schon so?");
 
-        ApiChatResponse? turn3 = await turn3Resp.Content.ReadFromJsonAsync<ApiChatResponse>();
-        turn3.ShouldNotBeNull();
+        // Turn 2: HypothesisFallback -> DeliveringImpulse (hybrid search ALREADY grounds the hypothesis!)
+        ApiChatResponse turn2 = await SendChatAsync(client, start.SessionId, "Das zehrt an meinen Nerven.");
+        turn2.State.ShouldBe(SessionState.DeliveringImpulse);
+        turn2.AssistantMessage.Count(c => c == '?').ShouldBe(1);
 
-        // Assert
-        turn3.State.ShouldBe(SessionState.AwaitingFeedback);
+        string turn2Prompt = string.Join("\n", fakeChat.CallHistory[1].Select(m => m.Text));
+        turn2Prompt.ShouldContain("AI-TARGET-CORE-CONCEPT");
+        turn2Prompt.ShouldContain("AI-TARGET-REFRAMING");
+        turn2Prompt.ShouldNotContain("DISTRAKTOR");
+
+        // Turn 3: DeliveringImpulse -> Reflecting (stores RetrievedChunkIds and enforces 1 question)
+        ApiChatResponse turn3 = await SendChatAsync(client, start.SessionId, "Ja, genau.");
+        turn3.State.ShouldBe(SessionState.Reflecting);
         turn3.AssistantMessage.ShouldContain("Dein Kind sucht mit seinem Humor echte Verbindung.");
         turn3.AssistantMessage.Count(c => c == '?').ShouldBe(1);
         turn3.AssistantMessage.ShouldNotContain("Und willst du morgen mit der Lehrkraft reden?");
 
-        string promptSent = string.Join("\n", fakeChat.LastMessages.Select(m => m.Text));
-        promptSent.ShouldContain("AI-TARGET-CORE-CONCEPT");
-        promptSent.ShouldNotContain("DISTRAKTOR");
+        string turn3Prompt = string.Join("\n", fakeChat.CallHistory[2].Select(m => m.Text));
+        turn3Prompt.ShouldContain("AI-TARGET-CORE-CONCEPT");
+        turn3Prompt.ShouldNotContain("DISTRAKTOR");
+
+        ISessionStore sessionStore = factory.Services.GetRequiredService<ISessionStore>();
+        ReflectionSession? persistedAfterTurn3 = await sessionStore.GetSessionAsync(start.SessionId);
+        persistedAfterTurn3.ShouldNotBeNull();
+        persistedAfterTurn3.RetrievedChunkIds.ShouldContain(target.Id);
+        persistedAfterTurn3.RetrievedChunkIds.ShouldNotContain(distractor1.Id);
+        persistedAfterTurn3.RetrievedChunkIds.ShouldNotContain(distractor2.Id);
+
+        // Turn 4: Reflecting -> AwaitingFeedback (strips accidental trailing question from LLM!)
+        ApiChatResponse turn4 = await SendChatAsync(client, start.SessionId, "Es möchte wohl einfach dazugehören und Freude teilen.");
+        turn4.State.ShouldBe(SessionState.AwaitingFeedback);
+        turn4.AssistantMessage.ShouldContain("Du begleitest es mit viel Herz.");
+        turn4.AssistantMessage.ShouldNotContain("Möchtest du morgen direkt etwas ausprobieren?");
+        SingleQuestionGuardrail.ContainsQuestion(turn4.AssistantMessage).ShouldBeFalse();
+    }
+
+    private static async Task<ApiChatResponse> SendChatAsync(HttpClient client, Guid sessionId, string message)
+    {
+        HttpResponseMessage response = await client.PostAsJsonAsync(
+            $"/api/sessions/{sessionId}/chat",
+            new ChatRequest(message));
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        ApiChatResponse? body = await response.Content.ReadFromJsonAsync<ApiChatResponse>();
+        body.ShouldNotBeNull();
+        return body;
     }
 }

@@ -3,6 +3,7 @@ using ElternAnker.Api.Features.Chunks.UploadChunks;
 using ElternAnker.Api.Features.Ping;
 using ElternAnker.Api.Features.Sessions.Chat;
 using ElternAnker.Api.Features.Sessions.Feedback;
+using ElternAnker.Api.Features.Sessions.GetStatus;
 using ElternAnker.Api.Features.Sessions.StartSession;
 using ElternAnker.Infrastructure.Abstractions;
 using ElternAnker.Infrastructure.Domain;
@@ -19,6 +20,7 @@ public static class ServiceCollectionExtensions
 
         // Feature Handlers (Api-layer only)
         services.AddScoped<IQueryHandler<PingQuery, PingResponse>, PingHandler>();
+        services.AddScoped<IQueryHandler<GetStatusQuery, CoachingStatusResponse>, GetStatusHandler>();
         services.AddScoped<ICommandHandler<StartSessionCommand, StartSessionResult>, StartSessionHandler>();
         services.AddScoped<ICommandHandler<ChatCommand, ChatResult>, ChatHandler>();
         services.AddScoped<ICommandHandler<FeedbackCommand, FeedbackResult>, FeedbackHandler>();

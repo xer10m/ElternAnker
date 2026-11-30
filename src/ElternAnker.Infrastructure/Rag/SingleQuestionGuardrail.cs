@@ -73,6 +73,76 @@ public static class SingleQuestionGuardrail
         return trimmed[..(firstQuestionMark + 1)].Trim();
     }
 
+    /// <summary>
+    /// Removes or neutralizes all unquoted questions so closing turns conclude warmly without opening a new thread,
+    /// while preserving quoted example phrases.
+    /// </summary>
+    public static string StripQuestions(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return string.Empty;
+        }
+
+        string trimmed = text.Trim();
+        ReadOnlySpan<char> span = trimmed.AsSpan();
+        bool[] quotedMask = BuildQuotedMask(span);
+
+        List<int> unquotedQuestions = [];
+        for (int i = 0; i < span.Length; i++)
+        {
+            if (span[i] == '?' && !quotedMask[i])
+            {
+                unquotedQuestions.Add(i);
+            }
+        }
+
+        if (unquotedQuestions.Count == 0)
+        {
+            return trimmed;
+        }
+
+        int lastQuestionMark = unquotedQuestions[^1];
+        bool onlyTrailingQuestions = span[(lastQuestionMark + 1)..].IsWhiteSpace();
+        int keepLength = trimmed.Length;
+
+        if (onlyTrailingQuestions)
+        {
+            int lastStatementDelimiter = FindLastUnquotedDelimiter(span, quotedMask, lastQuestionMark);
+            if (lastStatementDelimiter > 0 && !span[..(lastStatementDelimiter + 1)].IsWhiteSpace())
+            {
+                keepLength = lastStatementDelimiter + 1;
+            }
+        }
+
+        char[] buffer = trimmed[..keepLength].ToCharArray();
+        foreach (int index in unquotedQuestions)
+        {
+            if (index < keepLength)
+            {
+                buffer[index] = '.';
+            }
+        }
+
+        return new string(buffer).Trim();
+    }
+
+    private static int FindLastUnquotedDelimiter(
+        ReadOnlySpan<char> text,
+        bool[] quotedMask,
+        int endExclusive)
+    {
+        for (int i = endExclusive - 1; i >= 0; i--)
+        {
+            if (!quotedMask[i] && _statementDelimiters.Contains(text[i]))
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
     private static bool ContainsUnquotedDelimiter(
         ReadOnlySpan<char> text,
         bool[] quotedMask,

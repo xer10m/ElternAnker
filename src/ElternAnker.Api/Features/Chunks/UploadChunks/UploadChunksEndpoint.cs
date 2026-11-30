@@ -23,7 +23,8 @@ public static class UploadChunksEndpoint
                     statusCode: StatusCodes.Status400BadRequest);
         })
         .WithName("UploadSingleChunk")
-        .WithSummary("Uploads and persists a single pedagogy chunk on disk");
+        .WithSummary("Uploads and persists a single pedagogy chunk on disk")
+        .ProducesProblem(StatusCodes.Status400BadRequest);
 
         group.MapPost(ChunksRoutes.Batch, async Task<Results<Ok<IReadOnlyList<PedagogyChunk>>, ProblemHttpResult>> (
             List<PedagogyChunk> chunks,
@@ -39,7 +40,8 @@ public static class UploadChunksEndpoint
                     statusCode: StatusCodes.Status400BadRequest);
         })
         .WithName("UploadBatchChunks")
-        .WithSummary("Uploads and persists a batch of pedagogy chunks on disk");
+        .WithSummary("Uploads and persists a batch of pedagogy chunks on disk")
+        .ProducesProblem(StatusCodes.Status400BadRequest);
 
         return group;
     }

@@ -69,6 +69,6 @@ CodeCoverage/
 TestResult.xml
 nunit-*.xml
 
-# Local runtime chunk storage
+# Local runtime chunk and session storage
 src/ElternAnker.Api/data/
 

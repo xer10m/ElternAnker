@@ -21,21 +21,26 @@ Das Aspire-Dashboard öffnet sich im Browser mit:
 - Direkter Link zur API-Dokumentation
 
 ### 💬 Chat-Interface & Interaktive API-Dokumentation
-- **Chat-Interface ("Abendlicht-Reflexion")**: `http://localhost:<port>/` (Single-Page Web-Interface inkl. optionalem Kindesalter-Feld und **„📚 Wissensbasis“**-Modal zum Hochladen eigener Chunks; Beispieldatei unter `docs/examples/sample-chunks.json`)
+- **Chat-Interface ("Abendlicht-Reflexion")**: `http://localhost:<port>/` (Single-Page Web-Interface mit Live-Modus-Badge `✨ KI aktiv` / `🧩 Offline-Fallback`, optionalem Kindesalter-Feld, vollständigem 4-Turn-Coaching-Bogen inkl. Reflexionsantwort und **„📚 Wissensbasis“**-Modal zum Hochladen eigener Chunks; Beispieldatei unter `docs/examples/sample-chunks.json`)
+- **Lokale Session- & Feedback-Logs für Fine-Tuning**: Abgeschlossene und laufende Sessions werden automatisch als lesbare JSON-Dateien unter `src/ElternAnker.Api/data/sessions/{sessionId}.json` inklusive Gesprächsverlauf, `retrievedChunkIds` und strukturiertem Sterne-/Kommentar-Feedback gespeichert.
 - **Scalar API-Referenz**: `http://localhost:<port>/scalar/v1` (im `Development`-Modus)
 - **OpenAPI Spezifikation**: `http://localhost:<port>/openapi/v1.json`
 
 ### 🤖 KI-Konfiguration (optional)
-Ohne konfigurierten API-Key läuft ElternAnker sofort fehlerfrei im **lokalen Fallback-Modus** (lexikalisches + Alters-Retrieval und `StubRagEngine`).
+Ohne konfigurierten API-Key oder Custom-Endpoint läuft ElternAnker sofort fehlerfrei im **lokalen Fallback-Modus** (lexikalisches + Alters-Retrieval und `StubRagEngine`). Der aktive Modus wird über `GET /api/sessions/status` sowie als Badge im UI-Header angezeigt.
 
 Für Hybrid-Retrieval (Embeddings) und LLM-Coaching via `Microsoft.Extensions.AI` genügt das Setzen der Konfiguration per User Secrets (niemals echte Keys in `appsettings.json` committen):
 
 ```bash
+# Cloud-API (z. B. OpenAI oder Gemini OpenAI-Endpoint):
 dotnet user-secrets --project src/ElternAnker.Api set "Ai:ApiKey" "<dein-api-key>"
-# Optional für OpenAI-kompatible Endpunkte (z. B. Gemini OpenAI-Endpoint oder Ollama):
-dotnet user-secrets --project src/ElternAnker.Api set "Ai:Endpoint" "http://localhost:11434/v1"
 dotnet user-secrets --project src/ElternAnker.Api set "Ai:ChatModel" "gpt-4o-mini"
 dotnet user-secrets --project src/ElternAnker.Api set "Ai:EmbeddingModel" "text-embedding-3-small"
+
+# Oder lokal via Ollama (ohne Cloud-API-Key – Endpoint genügt):
+dotnet user-secrets --project src/ElternAnker.Api set "Ai:Endpoint" "http://localhost:11434/v1"
+dotnet user-secrets --project src/ElternAnker.Api set "Ai:ChatModel" "llama3.2"
+dotnet user-secrets --project src/ElternAnker.Api set "Ai:EmbeddingModel" "nomic-embed-text"
 ```
 
 ---
@@ -75,9 +80,10 @@ ElternAnker/
 │       │   │   └── GetChunks/        ← GET /api/chunks
 │       │   ├── Health/               ← Feature: Detail-Healthcheck
 │       │   ├── Ping/                 ← Feature: Referenz-Slice (Endpoint + Handler)
-│       │   └── Sessions/             ← Feature: AI Parenting Reflection Coach ("Abendlicht")
+│       │   └── Sessions/             ← Feature: AI Parenting Reflection Coach ("Abendlicht", JSON-Persistenz unter data/sessions/)
+│       │       ├── GetStatus/        ← GET /api/sessions/status
 │       │       ├── StartSession/     ← POST /api/sessions/start
-│       │       ├── Chat/             ← POST /api/sessions/{id}/chat
+│       │       ├── Chat/             ← POST /api/sessions/{id}/chat (4-Turn-Coaching-Bogen)
 │       │       └── Feedback/         ← POST /api/sessions/{id}/feedback
 │       ├── Infrastructure/           ← API-spezifische DI-Extensions
 │       ├── wwwroot/                  ← Statisches Web-Chat-Interface (Single-Page-Application)

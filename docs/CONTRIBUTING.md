@@ -31,7 +31,7 @@ Willkommen im ElternAnker-Projekt! Dieser Leitfaden beschreibt die Standards und
    - Endpunkt in `Program.cs` via `app.Map<Feature>Endpoints()` aufrufen
 4. **Integrationstest schreiben**:
    - `tests/ElternAnker.Api.Tests/Features/<Domain>/<FeatureName>Tests.cs`
-   - Nutze `ElternAnkerApiFactory` (isoliert den lokalen Chunk-Speicher) und `Shouldly`
+   - Nutze `ElternAnkerApiFactory` (isoliert den lokalen Chunk- und Session-Speicher) und `Shouldly`
 
 ---
 

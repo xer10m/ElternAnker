@@ -9,4 +9,8 @@ public sealed record ReflectionSession(
     int ChildAgeYears = ReflectionSession.DefaultChildAgeYears)
 {
     public const int DefaultChildAgeYears = 4;
+
+    public IReadOnlyList<string> RetrievedChunkIds { get; init; } = [];
+
+    public SessionFeedback? Feedback { get; init; }
 }

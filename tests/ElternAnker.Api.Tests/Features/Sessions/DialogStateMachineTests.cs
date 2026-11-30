@@ -34,55 +34,65 @@ public sealed class DialogStateMachineTests : IDisposable
     }
 
     [Fact]
-    public async Task ProcessTurnAsync_CyclesThroughStatesProperly()
+    public async Task ProcessTurnAsync_FourTurnArc_GroundsTurn2PersistsTargetChunkIdsInTurn3AndClosesTurn4WithoutQuestion()
     {
-        // 1. Initial State: CollectingContext
+        // Arrange - target chunk + two distractors
+        PedagogyChunk target = TestChunks.Create(
+            id: "anziehen-autonomie-arc",
+            topic: "Autonomie beim Anziehen",
+            minAgeYears: 2,
+            maxAgeYears: 5,
+            tags: ["anziehen", "autonomiephase", "jacke"],
+            situationTriggers: ["Mein Kind wirft beim Anziehen die Jacke weg und weint."],
+            coreConcept: "ZIEL-KONZEPT: Übergänge unter Zeitdruck lösen Kontrollverlust aus.",
+            reframingPerspective: "ZIEL-HYPOTHESE: Dein Kind übt gerade Selbstwirksamkeit statt dich auszubremsen.",
+            actionableIdeas: ["Biete zwei Optionen an: 'Möchtest du zuerst die Socken oder die Jacke anziehen?'"],
+            reflectionQuestion: "Wo darf dein Kind morgen selbst wählen?");
+
+        PedagogyChunk distractor1 = TestChunks.ToothbrushingDistractor();
+        PedagogyChunk distractor2 = TestChunks.HomeworkDistractor();
+
+        await _vectorStore.AddOrUpdateAsync(distractor1);
+        await _vectorStore.AddOrUpdateAsync(distractor2);
+        await _vectorStore.AddOrUpdateAsync(target);
+
         ReflectionSession session = new(
             SessionId: Guid.NewGuid(),
             ChildId: Guid.NewGuid(),
             CurrentState: SessionState.CollectingContext,
-            ConversationHistory: []);
-
-        // Turn 1: CollectingContext -> HypothesisFallback
-        DialogTurnResult turn1 = await _sut.ProcessTurnAsync(session, "Mein Kind weinte beim Anziehen.");
-        turn1.Session.CurrentState.ShouldBe(SessionState.HypothesisFallback);
-        turn1.AssistantMessage.ShouldContain("?");
-
-        // Turn 2: HypothesisFallback -> DeliveringImpulse
-        DialogTurnResult turn2 = await _sut.ProcessTurnAsync(turn1.Session, "Ja, das stimmt, es war sehr laut heute.");
-        turn2.Session.CurrentState.ShouldBe(SessionState.DeliveringImpulse);
-        turn2.AssistantMessage.ShouldContain("?");
-
-        // Turn 3: DeliveringImpulse -> AwaitingFeedback
-        DialogTurnResult turn3 = await _sut.ProcessTurnAsync(turn2.Session, "Gerne.");
-        turn3.Session.CurrentState.ShouldBe(SessionState.AwaitingFeedback);
-        turn3.Session.SelectedImpulse.ShouldNotBeNullOrWhiteSpace();
-        turn3.AssistantMessage.ShouldContain("?");
-
-        // Turn 4: AwaitingFeedback stays in AwaitingFeedback
-        DialogTurnResult turn4 = await _sut.ProcessTurnAsync(turn3.Session, "Danke, das probiere ich aus.");
-        turn4.Session.CurrentState.ShouldBe(SessionState.AwaitingFeedback);
-    }
-
-    [Fact]
-    public async Task ProcessTurnAsync_DeliveringImpulse_AlwaysProducesAtMostOneQuestion()
-    {
-        // Arrange
-        await _vectorStore.AddOrUpdateAsync(TestChunks.ToothbrushingDistractor());
-        await _vectorStore.AddOrUpdateAsync(TestChunks.HomeworkDistractor());
-
-        ReflectionSession session = new(
-            SessionId: Guid.NewGuid(),
-            ChildId: Guid.NewGuid(),
-            CurrentState: SessionState.DeliveringImpulse,
-            ConversationHistory: [new ChatMessage(ChatRoles.User, "Streit beim Zähneputzen", DateTimeOffset.UtcNow)],
+            ConversationHistory: [],
             ChildAgeYears: 3);
 
-        // Act
-        DialogTurnResult result = await _sut.ProcessTurnAsync(session, "Ja, genau.");
+        // Turn 1: CollectingContext -> HypothesisFallback
+        DialogTurnResult turn1 = await _sut.ProcessTurnAsync(session, "Morgens beim Anziehen wirft mein Kind die Jacke weg.");
+        turn1.Session.CurrentState.ShouldBe(SessionState.HypothesisFallback);
+        SingleQuestionGuardrail.ContainsQuestion(turn1.AssistantMessage).ShouldBeTrue();
 
-        // Assert - StubRagEngine + DialogStateMachine must NOT stack two questions
-        result.AssistantMessage.Count(c => c == '?').ShouldBe(1);
+        // Turn 2: HypothesisFallback -> DeliveringImpulse (grounded in target chunk, not distractors)
+        DialogTurnResult turn2 = await _sut.ProcessTurnAsync(turn1.Session, "Am meisten stresst mich der Zeitdruck.");
+        turn2.Session.CurrentState.ShouldBe(SessionState.DeliveringImpulse);
+        turn2.AssistantMessage.ShouldContain("ZIEL-HYPOTHESE");
+        turn2.AssistantMessage.ShouldNotContain("DISTRAKTOR");
+        turn2.AssistantMessage.Count(c => c == '?').ShouldBe(1);
+
+        // Turn 3: DeliveringImpulse -> Reflecting (stores target ID only, preserves quoted child question + 1 parent question)
+        DialogTurnResult turn3 = await _sut.ProcessTurnAsync(turn2.Session, "Ja, das fühlt sich stimmig an.");
+        turn3.Session.CurrentState.ShouldBe(SessionState.Reflecting);
+        turn3.Session.SelectedImpulse.ShouldNotBeNullOrWhiteSpace();
+        turn3.Session.RetrievedChunkIds.ShouldContain(target.Id);
+        turn3.Session.RetrievedChunkIds.ShouldNotContain(distractor1.Id);
+        turn3.Session.RetrievedChunkIds.ShouldNotContain(distractor2.Id);
+        SingleQuestionGuardrail.ContainsQuestion(turn3.AssistantMessage).ShouldBeTrue();
+
+        // Turn 4: Reflecting -> AwaitingFeedback (zero questions)
+        DialogTurnResult turn4 = await _sut.ProcessTurnAsync(turn3.Session, "Es könnte sich morgens selbst die Socken aussuchen.");
+        turn4.Session.CurrentState.ShouldBe(SessionState.AwaitingFeedback);
+        SingleQuestionGuardrail.ContainsQuestion(turn4.AssistantMessage).ShouldBeFalse();
+
+        // Turn 5: AwaitingFeedback stays in AwaitingFeedback without new questions
+        DialogTurnResult turn5 = await _sut.ProcessTurnAsync(turn4.Session, "Danke dir.");
+        turn5.Session.CurrentState.ShouldBe(SessionState.AwaitingFeedback);
+        SingleQuestionGuardrail.ContainsQuestion(turn5.AssistantMessage).ShouldBeFalse();
     }
 
     [Fact]
@@ -102,6 +112,7 @@ public sealed class DialogStateMachineTests : IDisposable
         DialogTurnResult result = await stateMachine.ProcessTurnAsync(session, "Ja.");
 
         // Assert
+        result.Session.CurrentState.ShouldBe(SessionState.Reflecting);
         result.AssistantMessage.ShouldNotStartWith("\n");
         result.AssistantMessage.Count(c => c == '?').ShouldBe(1);
     }

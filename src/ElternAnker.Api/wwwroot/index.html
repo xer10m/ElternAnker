@@ -52,9 +52,21 @@
         header h1 { font-size: 18px; font-weight: 600; }
         header .subtitle { font-size: 13px; color: var(--text-muted); }
 
-        /* ---- State badge ---- */
+        /* ---- State & mode badges ---- */
+        #mode-badge {
+            font-size: 12px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: #f1f5f9;
+            color: #475569;
+            font-weight: 500;
+            white-space: nowrap;
+        }
+        #mode-badge.ai-active {
+            background: #dcfce7;
+            color: #166534;
+        }
         #state-badge {
-            margin-left: auto;
             font-size: 12px;
             padding: 4px 10px;
             border-radius: 999px;
@@ -369,7 +381,8 @@
             <h1>ElternAnker</h1>
             <div class="subtitle">Deine Abendlicht-Reflexion</div>
         </div>
-        <div style="margin-left: auto; display: flex; align-items: center; gap: 8px;">
+        <div style="margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end;">
+            <div id="mode-badge" style="display:none;" title="Aktiver Coaching-Modus"></div>
             <button id="chunks-header-btn" class="header-btn" onclick="openChunksModal()" title="Wissensbasis anzeigen und Chunks hochladen">📚 Wissensbasis</button>
             <button id="reset-header-btn" onclick="resetAndRestart()" style="display:none; background: none; border: 1px solid var(--border); border-radius: 8px; padding: 4px 10px; font-size: 12px; color: var(--text-muted); cursor: pointer;" title="Reflexion abbrechen und neu beginnen">↺ Neustart</button>
             <div id="state-badge" style="display:none;"></div>
@@ -458,6 +471,7 @@
         const messageInput     = document.getElementById('message-input');
         const sendBtn          = document.getElementById('send-btn');
         const typingIndicator  = document.getElementById('typing');
+        const modeBadge        = document.getElementById('mode-badge');
         const stateBadge       = document.getElementById('state-badge');
         const feedbackBar      = document.getElementById('feedback-bar');
         const resetHeaderBtn   = document.getElementById('reset-header-btn');
@@ -467,8 +481,38 @@
             'CollectingContext': '📝 Kontext sammeln',
             'HypothesisFallback': '🔍 Hypothese',
             'DeliveringImpulse': '💡 Impuls',
+            'Reflecting': '🌱 Eigene Reflexion',
             'AwaitingFeedback': '⭐ Feedback'
         };
+
+        const DEFAULT_INPUT_PLACEHOLDER = 'Schreibe deine Nachricht …';
+        const REFLECTING_INPUT_PLACEHOLDER = 'Dein Gedanke zur Reflexionsfrage …';
+
+        // ---- Coaching Mode Status ----
+        async function loadCoachingStatus() {
+            try {
+                const res = await fetch(`${API_BASE}/status`);
+                if (!res.ok) return;
+                const status = await res.json();
+                modeBadge.style.display = 'inline-block';
+                if (status.isAiActive) {
+                    const modelSuffix = status.chatModel ? ` (${status.chatModel})` : '';
+                    modeBadge.textContent = `✨ ${status.activeModeLabel}${modelSuffix}`;
+                    modeBadge.classList.add('ai-active');
+                } else {
+                    modeBadge.textContent = `🧩 ${status.activeModeLabel}`;
+                    modeBadge.classList.remove('ai-active');
+                }
+            } catch (err) {
+                console.warn('Could not load coaching mode status:', err);
+            }
+        }
+
+        function updateInputPlaceholder(state) {
+            messageInput.placeholder = state === 'Reflecting'
+                ? REFLECTING_INPUT_PLACEHOLDER
+                : DEFAULT_INPUT_PLACEHOLDER;
+        }
 
         // ---- Storage Helpers ----
         function saveSessionState() {
@@ -518,6 +562,8 @@
                     feedbackBar.style.display = 'flex';
                 } else {
                     inputArea.style.display = 'flex';
+                    feedbackBar.style.display = 'none';
+                    updateInputPlaceholder(currentState);
                     messageInput.focus();
                 }
             } catch (err) {
@@ -556,6 +602,7 @@
                 resetHeaderBtn.style.display = 'inline-block';
 
                 updateStateBadge(currentState);
+                updateInputPlaceholder(currentState);
                 appendMessage('assistant', data.welcomeMessage);
                 messageInput.focus();
             } catch (err) {
@@ -597,12 +644,16 @@
                 const data = await res.json();
                 currentState = data.state;
                 updateStateBadge(currentState);
+                updateInputPlaceholder(currentState);
                 appendMessage('assistant', data.assistantMessage);
 
-                // Show feedback bar when session reaches AwaitingFeedback
+                // Show feedback bar only when session reaches AwaitingFeedback (after Turn 4 closing)
                 if (data.state === 'AwaitingFeedback') {
                     inputArea.style.display = 'none';
                     feedbackBar.style.display = 'flex';
+                } else {
+                    inputArea.style.display = 'flex';
+                    feedbackBar.style.display = 'none';
                 }
             } catch (err) {
                 appendMessage('system', `⚠️ Fehler: ${err.message}`);
@@ -637,7 +688,10 @@
                     body: JSON.stringify({ rating: currentRating, comment })
                 });
 
-                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                if (!res.ok) {
+                    const err = await res.json().catch(() => ({}));
+                    throw new Error(err.detail || err.title || err.message || `HTTP ${res.status}`);
+                }
 
                 const data = await res.json();
                 feedbackBar.style.display = 'none';
@@ -740,7 +794,10 @@
         async function loadChunks() {
             try {
                 const res = await fetch(CHUNKS_API);
-                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                if (!res.ok) {
+                    const err = await res.json().catch(() => ({}));
+                    throw new Error(err.detail || err.title || err.message || `HTTP ${res.status}`);
+                }
                 const chunks = await res.json();
 
                 chunksListTitle.textContent = `Geladene Chunks (${chunks.length})`;
@@ -840,6 +897,7 @@
         }
 
         // Initialize on page load
+        loadCoachingStatus();
         restoreSessionIfAvailable();
     </script>
 </body>

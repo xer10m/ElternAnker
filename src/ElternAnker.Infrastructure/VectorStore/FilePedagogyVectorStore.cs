@@ -37,12 +37,12 @@ public sealed partial class FilePedagogyVectorStore : IPedagogyVectorStore, IDis
 
     private static readonly HashSet<string> _stopWords = new(StringComparer.OrdinalIgnoreCase)
     {
-        "aber", "alle", "als", "auch", "auf", "aus", "bei", "bin", "bis", "damit",
+        "abend", "abends", "aber", "alle", "als", "auch", "auf", "aus", "bei", "beim", "bin", "bis", "damit",
         "dann", "das", "dass", "dein", "deine", "dem", "den", "der", "des", "dich",
         "die", "dir", "doch", "dort", "durch", "ein", "eine", "einem", "einen", "einer",
         "für", "gab", "ganz", "genau", "gibt", "hab", "habe", "haben", "hat", "heute",
-        "hier", "ich", "ihm", "ihn", "ihr", "ist", "jetzt", "kann", "kein", "keine",
-        "mal", "man", "mein", "meine", "meinen", "mich", "mir", "mit", "nach", "nicht",
+        "hier", "ich", "ihm", "ihn", "ihr", "immer", "ist", "jeden", "jetzt", "kann", "kein", "keine",
+        "kind", "kinder", "kindes", "mal", "man", "mein", "meine", "meinen", "mich", "mir", "mit", "nach", "nicht",
         "noch", "nun", "nur", "oder", "schon", "sehr", "sein", "seine", "sich", "sie",
         "sind", "total", "über", "und", "uns", "unter", "viel", "vom", "von", "vor",
         "war", "was", "weil", "wenn", "wer", "wie", "wieder", "will", "wir", "wird",

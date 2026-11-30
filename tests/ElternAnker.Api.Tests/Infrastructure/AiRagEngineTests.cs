@@ -13,6 +13,74 @@ namespace ElternAnker.Api.Tests.Infrastructure;
 public sealed class AiRagEngineTests
 {
     [Fact]
+    public async Task GenerateClarifyingQuestionAsync_EnforcesSingleQuestionAndAppendsFallbackWhenMissing()
+    {
+        // Arrange
+        ReflectionSession session = new(
+            SessionId: Guid.NewGuid(),
+            ChildId: Guid.NewGuid(),
+            CurrentState: SessionState.CollectingContext,
+            ConversationHistory: [new DomainChatMessage(ChatRoles.User, "Morgens gab es Geschrei wegen der Schuhe.", DateTimeOffset.UtcNow)],
+            ChildAgeYears: 4);
+
+        // Case 1: Model asks two questions -> second is stripped and context was passed in prompt
+        using FakeChatClient twoQuestionsChat = new("Das klingt nach einem anstrengenden Morgen. Welcher Moment war am schwersten? Und was hat dein Kind danach gesagt?");
+        string stripped = await new AiRagEngine(twoQuestionsChat).GenerateClarifyingQuestionAsync(session);
+
+        stripped.Count(c => c == '?').ShouldBe(1);
+        stripped.ShouldContain("Welcher Moment war am schwersten?");
+        stripped.ShouldNotContain("Und was hat dein Kind danach gesagt?");
+        string.Join("\n", twoQuestionsChat.LastMessages.Select(m => m.Text)).ShouldContain("Geschrei wegen der Schuhe");
+
+        // Case 2: Model omits question -> safe fallback clarifying question is appended
+        using FakeChatClient noQuestionChat = new("Das klingt wirklich kräftezehrend nach so einem langen Tag.");
+        string withFallback = await new AiRagEngine(noQuestionChat).GenerateClarifyingQuestionAsync(session);
+
+        SingleQuestionGuardrail.ContainsQuestion(withFallback).ShouldBeTrue();
+        withFallback.Count(c => c == '?').ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task GenerateHypothesisAsync_SendsOnlyCoachingFieldsAndEnforcesSingleConfirmationQuestion()
+    {
+        // Arrange
+        const string modelOutput = "Hinter dem Widerstand könnte das Bedürfnis nach Selbstbestimmung stehen. Klingt das für dich stimmig? Oder siehst du etwas anderes?";
+        using FakeChatClient fakeChat = new(modelOutput);
+        AiRagEngine engine = new(fakeChat);
+
+        PedagogyChunk target = TestChunks.Create(
+            id: "geheimer-hypothesen-slug",
+            topic: "EXKLUSIVER-HYPOTHESEN-TITEL",
+            tags: ["exklusives-hypothesen-tag"],
+            situationTriggers: ["EXKLUSIVER-HYPOTHESEN-TRIGGER"],
+            coreConcept: "HYPOTHESE-KONZEPT: Autonomiebedürfnis bei Übergängen.",
+            reframingPerspective: "HYPOTHESE-PERSPEKTIVE: Dein Kind kämpft für Selbstwirksamkeit.");
+
+        ReflectionSession session = new(
+            SessionId: Guid.NewGuid(),
+            ChildId: Guid.NewGuid(),
+            CurrentState: SessionState.HypothesisFallback,
+            ConversationHistory: [new DomainChatMessage(ChatRoles.User, "Beim Anziehen blockiert mein Kind komplett.", DateTimeOffset.UtcNow)],
+            ChildAgeYears: 3);
+
+        // Act
+        string hypothesis = await engine.GenerateHypothesisAsync(session, [target]);
+
+        // Assert
+        hypothesis.Count(c => c == '?').ShouldBe(1);
+        hypothesis.ShouldContain("Klingt das für dich stimmig?");
+        hypothesis.ShouldNotContain("Oder siehst du etwas anderes?");
+
+        string combinedPrompt = string.Join("\n", fakeChat.LastMessages.Select(m => m.Text));
+        combinedPrompt.ShouldContain("HYPOTHESE-KONZEPT");
+        combinedPrompt.ShouldContain("HYPOTHESE-PERSPEKTIVE");
+        combinedPrompt.ShouldNotContain("geheimer-hypothesen-slug");
+        combinedPrompt.ShouldNotContain("EXKLUSIVER-HYPOTHESEN-TITEL");
+        combinedPrompt.ShouldNotContain("exklusives-hypothesen-tag");
+        combinedPrompt.ShouldNotContain("EXKLUSIVER-HYPOTHESEN-TRIGGER");
+    }
+
+    [Fact]
     public async Task GenerateImpulseAsync_SendsOnlyCoachingFieldsAndReturnsResponse()
     {
         // Arrange
@@ -69,87 +137,94 @@ public sealed class AiRagEngineTests
     }
 
     [Fact]
-    public async Task GenerateImpulseAsync_WhenModelReturnsTwoQuestions_EnforcesSingleQuestionGuardrail()
+    public async Task GenerateClosingAsync_StripsAnyUnquotedQuestionForCleanEndOfDay()
     {
         // Arrange
-        const string twoQuestionResponse =
-            "Du begleitest dein Kind mit viel Herz. Welches Bedürfnis könnte hinter dem Verhalten stecken? Und was möchtest du morgen ausprobieren?";
-        using FakeChatClient fakeChat = new(twoQuestionResponse);
+        using FakeChatClient fakeChat = new("Schön, dass du das so klar siehst. Du schenkst deinem Kind echten Halt. Wie fühlst du dich jetzt?");
         AiRagEngine engine = new(fakeChat);
 
         ReflectionSession session = new(
             SessionId: Guid.NewGuid(),
             ChildId: Guid.NewGuid(),
-            CurrentState: SessionState.DeliveringImpulse,
-            ConversationHistory: [new DomainChatMessage(ChatRoles.User, "Abends war es schwer.", DateTimeOffset.UtcNow)],
+            CurrentState: SessionState.Reflecting,
+            ConversationHistory: [new DomainChatMessage(ChatRoles.User, "Ich möchte morgen ruhiger bleiben.", DateTimeOffset.UtcNow)],
             ChildAgeYears: 4);
 
         // Act
-        string impulse = await engine.GenerateImpulseAsync(session, [TestChunks.ToothbrushingDistractor()]);
+        string closing = await engine.GenerateClosingAsync(session);
 
         // Assert
-        impulse.Count(c => c == '?').ShouldBe(1);
-        impulse.ShouldContain("Welches Bedürfnis könnte hinter dem Verhalten stecken?");
-        impulse.ShouldNotContain("Und was möchtest du morgen ausprobieren?");
+        SingleQuestionGuardrail.ContainsQuestion(closing).ShouldBeFalse();
+        closing.ShouldContain("Du schenkst deinem Kind echten Halt.");
+        closing.ShouldNotContain("Wie fühlst du dich jetzt?");
     }
 
     [Fact]
-    public void SingleQuestionGuardrail_WithRhetoricalOpeningAndClosingQuestion_PreservesCoachingBody()
+    public void SingleQuestionGuardrail_Enforce_LimitsParentQuestionsWhilePreservingBodyAndQuotes()
     {
-        // Arrange
-        const string input = "Kennst du das Gefühl? Dein Kind sucht Nähe und Sicherheit. Was bräuchte dein Kind heute Abend?";
+        // Rhetorical opening question + coaching body + closing reflection question
+        const string rhetoricalOpening = "Kennst du das Gefühl? Dein Kind sucht Nähe und Sicherheit. Was bräuchte dein Kind heute Abend?";
+        string sanitizedRhetorical = SingleQuestionGuardrail.Enforce(rhetoricalOpening);
+        sanitizedRhetorical.Count(c => c == '?').ShouldBe(1);
+        sanitizedRhetorical.ShouldContain("Dein Kind sucht Nähe und Sicherheit.");
+        sanitizedRhetorical.ShouldEndWith("Was bräuchte dein Kind heute Abend?");
 
-        // Act
-        string sanitized = SingleQuestionGuardrail.Enforce(input);
-
-        // Assert
-        sanitized.Count(c => c == '?').ShouldBe(1);
-        sanitized.ShouldContain("Dein Kind sucht Nähe und Sicherheit.");
-        sanitized.ShouldEndWith("Was bräuchte dein Kind heute Abend?");
-    }
-
-    [Fact]
-    public void SingleQuestionGuardrail_WithQuotedChildQuestionAndClosingReflectionQuestion_PreservesBoth()
-    {
-        // Arrange - flowing LLM prose with German typographic quotes and no '.' between quote and final question
+        // Flowing LLM prose with German typographic quotes and closing reflection question
         const string germanQuotes =
             "Dein Kind übt Selbstwirksamkeit. Sag ihm ruhig: „Möchtest du zuerst die Socken oder die Hose anziehen?“ Wo könnte dein Kind morgen früh selbst entscheiden?";
+        SingleQuestionGuardrail.Enforce(germanQuotes).ShouldBe(germanQuotes);
 
         // Single-quoted example sentence as produced by StubRagEngine + sample-chunks.json
         const string singleQuotes =
             "Reflexionsimpuls:\n- Perspektivwechsel: Dein Kind übt Autonomie.\n- Konkreter Impuls: Biete zwei Optionen an: 'Möchtest du zuerst die Socken oder die Hose anziehen?'\n- Frage zur Reflexion: Wo könnte dein Kind morgen selbst entscheiden?";
+        SingleQuestionGuardrail.Enforce(singleQuotes).ShouldBe(singleQuotes);
 
-        // Quoted example question + TWO unquoted parent questions (second parent question must be stripped, quote preserved)
+        // Quoted example question + TWO unquoted parent questions (second parent question stripped, quote preserved)
         const string quotedPlusTwoParentQuestions =
             "Sag deinem Kind: 'Magst du kurz auf meinen Schoß?' Was hat dich heute am meisten gestresst? Und was willst du morgen ändern?";
-
-        // Apostrophe contraction ('geht's') must not be misread as an unclosed quote
-        const string contractionWithTwoQuestions =
-            "Wie geht's dir gerade damit? Und was nimmst du dir für morgen vor?";
-
-        // Act
-        string sanitizedGerman = SingleQuestionGuardrail.Enforce(germanQuotes);
-        string sanitizedSingle = SingleQuestionGuardrail.Enforce(singleQuotes);
         string sanitizedStacked = SingleQuestionGuardrail.Enforce(quotedPlusTwoParentQuestions);
-        string sanitizedContraction = SingleQuestionGuardrail.Enforce(contractionWithTwoQuestions);
-
-        // Assert
-        sanitizedGerman.ShouldBe(germanQuotes);
-        sanitizedSingle.ShouldBe(singleQuotes);
-
         sanitizedStacked.ShouldContain("'Magst du kurz auf meinen Schoß?'");
         sanitizedStacked.ShouldEndWith("Was hat dich heute am meisten gestresst?");
         sanitizedStacked.ShouldNotContain("Und was willst du morgen ändern?");
 
-        sanitizedContraction.ShouldBe("Wie geht's dir gerade damit?");
+        // Apostrophe contraction ('geht's') must not be misread as an unclosed quote
+        SingleQuestionGuardrail.Enforce("Wie geht's dir gerade damit? Und was nimmst du dir für morgen vor?")
+            .ShouldBe("Wie geht's dir gerade damit?");
 
-        // ContainsQuestion ignores purely quoted child example sentences so DialogStateMachine still appends a parent question
+        // ContainsQuestion ignores purely quoted child example sentences
         SingleQuestionGuardrail.ContainsQuestion("Sag ihm ruhig: 'Wollen wir die Schuhe holen?'").ShouldBeFalse();
         SingleQuestionGuardrail.ContainsQuestion(germanQuotes).ShouldBeTrue();
     }
 
     [Fact]
-    public async Task GenerateImpulseAsync_WhenChatClientThrows_FallsBackToGroundedStubImpulse()
+    public void SingleQuestionGuardrail_StripQuestions_RemovesUnquotedQuestionsAndPreservesQuotes()
+    {
+        // Trailing question after statement -> stripped cleanly
+        string trailing = SingleQuestionGuardrail.StripQuestions(
+            "Du begleitest dein Kind mit viel Liebe. Möchtest du morgen etwas ändern?");
+        trailing.ShouldBe("Du begleitest dein Kind mit viel Liebe.");
+        SingleQuestionGuardrail.ContainsQuestion(trailing).ShouldBeFalse();
+
+        // Quoted example sentence inside closing stays intact while trailing parent question is removed
+        string withQuote = SingleQuestionGuardrail.StripQuestions(
+            "Nimm morgen dein Motto 'Magst du kurz kuscheln?' gerne mit. Klingt das gut?");
+        withQuote.ShouldBe("Nimm morgen dein Motto 'Magst du kurz kuscheln?' gerne mit.");
+        SingleQuestionGuardrail.ContainsQuestion(withQuote).ShouldBeFalse();
+
+        // Standalone question without prior statement -> neutralized instead of becoming empty
+        string standalone = SingleQuestionGuardrail.StripQuestions("Gönnst du dir heute Abend Ruhe?");
+        standalone.ShouldBe("Gönnst du dir heute Abend Ruhe.");
+        SingleQuestionGuardrail.ContainsQuestion(standalone).ShouldBeFalse();
+
+        // Rhetorical middle question + closing body + trailing question -> preserves body, strips trailing question
+        string rhetoricalAndTrailing = SingleQuestionGuardrail.StripQuestions(
+            "Toll gemacht. Kennst du das Gefühl? Du begleitest dein Kind mit viel Wärme. Wie fühlst du dich jetzt?");
+        rhetoricalAndTrailing.ShouldBe("Toll gemacht. Kennst du das Gefühl. Du begleitest dein Kind mit viel Wärme.");
+        SingleQuestionGuardrail.ContainsQuestion(rhetoricalAndTrailing).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task GenerateAllTurns_WhenChatClientThrows_FallsBackToStubSafely()
     {
         // Arrange
         using ThrowingChatClient throwingClient = new();
@@ -170,38 +245,80 @@ public sealed class AiRagEngineTests
             ChildAgeYears: 3);
 
         // Act
-        string impulse = await engine.GenerateImpulseAsync(session, [chunk]);
+        string turn1 = await engine.GenerateClarifyingQuestionAsync(session);
+        string turn2 = await engine.GenerateHypothesisAsync(session, [chunk]);
+        string turn3 = await engine.GenerateImpulseAsync(session, [chunk]);
+        string turn4 = await engine.GenerateClosingAsync(session);
 
         // Assert
-        impulse.ShouldContain("FALLBACK-PERSPEKTIVE");
-        impulse.ShouldContain("FALLBACK-IDEE");
-        impulse.ShouldContain("FALLBACK-FRAGE");
+        SingleQuestionGuardrail.ContainsQuestion(turn1).ShouldBeTrue();
+        turn2.ShouldContain("FALLBACK-PERSPEKTIVE");
+        SingleQuestionGuardrail.ContainsQuestion(turn2).ShouldBeTrue();
+        turn3.ShouldContain("FALLBACK-PERSPEKTIVE");
+        turn3.ShouldContain("FALLBACK-IDEE");
+        turn3.ShouldContain("FALLBACK-FRAGE");
+        turn4.ShouldNotBeNullOrWhiteSpace();
+        SingleQuestionGuardrail.ContainsQuestion(turn4).ShouldBeFalse();
     }
 
     [Fact]
-    public void AiOptions_DefaultIsNotConfiguredAndValidatesCleanly()
+    public void AiOptions_SupportsCloudApiKeyAndLocalEndpointWithoutApiKey()
     {
+        // Default (neither ApiKey nor Endpoint) -> Offline Fallback
         AiOptions defaults = new();
         defaults.IsConfigured.ShouldBeFalse();
+        defaults.ResolveApiKey().ShouldBeNull();
         AiOptions.IsValid(defaults).ShouldBeTrue();
 
+        // Cloud API key without custom endpoint -> Configured
+        AiOptions cloud = new() { ApiKey = "sk-test-key" };
+        cloud.IsConfigured.ShouldBeTrue();
+        cloud.ResolveApiKey().ShouldBe("sk-test-key");
+        AiOptions.IsValid(cloud).ShouldBeTrue();
+
+        // Local Ollama endpoint without API key -> Configured with local placeholder credential
+        AiOptions localOllama = new() { Endpoint = "http://localhost:11434/v1", ApiKey = "" };
+        localOllama.IsConfigured.ShouldBeTrue();
+        localOllama.ResolveApiKey().ShouldBe(AiOptions.LocalEndpointPlaceholderApiKey);
+        AiOptions.IsValid(localOllama).ShouldBeTrue();
+
+        // Local endpoint with missing model -> Invalid
+        AiOptions localMissingModel = new() { Endpoint = "http://localhost:11434/v1", ChatModel = "" };
+        AiOptions.IsValid(localMissingModel).ShouldBeFalse();
+
+        // Invalid URI -> Invalid and not configured
         AiOptions invalidEndpoint = new() { Endpoint = "not-a-valid-uri" };
+        invalidEndpoint.IsConfigured.ShouldBeFalse();
         AiOptions.IsValid(invalidEndpoint).ShouldBeFalse();
     }
 
-    internal sealed class FakeChatClient(string responseText) : IChatClient
+    internal sealed class FakeChatClient : IChatClient
     {
-        private readonly string _responseText = responseText;
+        private readonly Func<IReadOnlyList<AiChatMessage>, string> _responseFactory;
+        private readonly List<IReadOnlyList<AiChatMessage>> _callHistory = [];
 
-        public IReadOnlyList<AiChatMessage> LastMessages { get; private set; } = [];
+        public FakeChatClient(string responseText)
+            : this(_ => responseText)
+        {
+        }
+
+        public FakeChatClient(Func<IReadOnlyList<AiChatMessage>, string> responseFactory) =>
+            _responseFactory = responseFactory;
+
+        public IReadOnlyList<AiChatMessage> LastMessages =>
+            _callHistory.Count > 0 ? _callHistory[^1] : [];
+
+        public IReadOnlyList<IReadOnlyList<AiChatMessage>> CallHistory => _callHistory;
 
         public Task<ChatResponse> GetResponseAsync(
             IEnumerable<AiChatMessage> messages,
             ChatOptions? options = null,
             CancellationToken cancellationToken = default)
         {
-            LastMessages = messages.ToList();
-            return Task.FromResult(new ChatResponse(new AiChatMessage(ChatRole.Assistant, _responseText)));
+            List<AiChatMessage> list = messages.ToList();
+            _callHistory.Add(list);
+            string text = _responseFactory(list);
+            return Task.FromResult(new ChatResponse(new AiChatMessage(ChatRole.Assistant, text)));
         }
 
         public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(

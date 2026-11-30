@@ -8,6 +8,10 @@ public sealed class AiOptions
 
     public const string DefaultEmbeddingModel = "text-embedding-3-small";
 
+    public const string LocalEndpointPlaceholderApiKey = "local";
+
+    public const string TelemetrySourceName = "Experimental.Microsoft.Extensions.AI";
+
     public string? Endpoint { get; set; }
 
     public string? ApiKey { get; set; }
@@ -16,19 +20,28 @@ public sealed class AiOptions
 
     public string EmbeddingModel { get; set; } = DefaultEmbeddingModel;
 
-    public bool IsConfigured => !string.IsNullOrWhiteSpace(ApiKey);
+    public bool IsConfigured =>
+        !string.IsNullOrWhiteSpace(ApiKey) || HasValidHttpEndpoint(Endpoint);
+
+    public string? ResolveApiKey()
+    {
+        if (!string.IsNullOrWhiteSpace(ApiKey))
+        {
+            return ApiKey;
+        }
+
+        return HasValidHttpEndpoint(Endpoint)
+            ? LocalEndpointPlaceholderApiKey
+            : null;
+    }
 
     public static bool IsValid(AiOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
 
-        if (!string.IsNullOrWhiteSpace(options.Endpoint))
+        if (!string.IsNullOrWhiteSpace(options.Endpoint) && !HasValidHttpEndpoint(options.Endpoint))
         {
-            if (!Uri.TryCreate(options.Endpoint, UriKind.Absolute, out Uri? uri) ||
-                (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
-            {
-                return false;
-            }
+            return false;
         }
 
         if (options.IsConfigured &&
@@ -39,4 +52,9 @@ public sealed class AiOptions
 
         return true;
     }
+
+    private static bool HasValidHttpEndpoint(string? endpoint) =>
+        !string.IsNullOrWhiteSpace(endpoint) &&
+        Uri.TryCreate(endpoint, UriKind.Absolute, out Uri? uri) &&
+        (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
 }
