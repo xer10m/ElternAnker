@@ -4,9 +4,11 @@ public sealed class AiOptions
 {
     public const string SectionName = "Ai";
 
-    public const string DefaultChatModel = "gpt-4o-mini";
+    public const string DefaultGeminiEndpoint = "https://generativelanguage.googleapis.com/v1beta/openai/";
 
-    public const string DefaultEmbeddingModel = "text-embedding-3-small";
+    public const string DefaultChatModel = "gemini-4-hydrogen";
+
+    public const string DefaultEmbeddingModel = "gemini-embedding-2";
 
     public const string LocalEndpointPlaceholderApiKey = "local";
 
@@ -21,7 +23,7 @@ public sealed class AiOptions
     public string EmbeddingModel { get; set; } = DefaultEmbeddingModel;
 
     public bool IsConfigured =>
-        !string.IsNullOrWhiteSpace(ApiKey) || HasValidHttpEndpoint(Endpoint);
+        !string.IsNullOrWhiteSpace(ApiKey) || HasLoopbackHttpEndpoint(Endpoint);
 
     public string? ResolveApiKey()
     {
@@ -30,7 +32,7 @@ public sealed class AiOptions
             return ApiKey;
         }
 
-        return HasValidHttpEndpoint(Endpoint)
+        return HasLoopbackHttpEndpoint(Endpoint)
             ? LocalEndpointPlaceholderApiKey
             : null;
     }
@@ -57,4 +59,10 @@ public sealed class AiOptions
         !string.IsNullOrWhiteSpace(endpoint) &&
         Uri.TryCreate(endpoint, UriKind.Absolute, out Uri? uri) &&
         (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+
+    private static bool HasLoopbackHttpEndpoint(string? endpoint) =>
+        !string.IsNullOrWhiteSpace(endpoint) &&
+        Uri.TryCreate(endpoint, UriKind.Absolute, out Uri? uri) &&
+        (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps) &&
+        uri.IsLoopback;
 }

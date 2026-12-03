@@ -32,12 +32,16 @@ Ohne konfigurierten API-Key oder Custom-Endpoint läuft ElternAnker sofort fehle
 Für Hybrid-Retrieval (Embeddings) und LLM-Coaching via `Microsoft.Extensions.AI` genügt das Setzen der Konfiguration per User Secrets (niemals echte Keys in `appsettings.json` committen):
 
 ```bash
-# Cloud-API (z. B. OpenAI oder Gemini OpenAI-Endpoint):
-dotnet user-secrets --project src/ElternAnker.Api set "Ai:ApiKey" "<dein-api-key>"
+# Google Gemini API (Standard-Konfiguration: gemini-4-hydrogen + gemini-embedding-2 sind bereits voreingestellt):
+dotnet user-secrets --project src/ElternAnker.Api set "Ai:ApiKey" "<dein-gemini-api-key>"
+
+# Alternativ OpenAI Cloud-API:
+dotnet user-secrets --project src/ElternAnker.Api set "Ai:Endpoint" ""
+dotnet user-secrets --project src/ElternAnker.Api set "Ai:ApiKey" "<dein-openai-api-key>"
 dotnet user-secrets --project src/ElternAnker.Api set "Ai:ChatModel" "gpt-4o-mini"
 dotnet user-secrets --project src/ElternAnker.Api set "Ai:EmbeddingModel" "text-embedding-3-small"
 
-# Oder lokal via Ollama (ohne Cloud-API-Key – Endpoint genügt):
+# Oder lokal via Ollama (ohne Cloud-API-Key – Loopback-Endpoint genügt):
 dotnet user-secrets --project src/ElternAnker.Api set "Ai:Endpoint" "http://localhost:11434/v1"
 dotnet user-secrets --project src/ElternAnker.Api set "Ai:ChatModel" "llama3.2"
 dotnet user-secrets --project src/ElternAnker.Api set "Ai:EmbeddingModel" "nomic-embed-text"

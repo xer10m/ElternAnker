@@ -264,11 +264,33 @@ public sealed class AiRagEngineTests
     [Fact]
     public void AiOptions_SupportsCloudApiKeyAndLocalEndpointWithoutApiKey()
     {
-        // Default (neither ApiKey nor Endpoint) -> Offline Fallback
+        // Default uses latest Gemini 4 chat + embedding models and stays in Offline Fallback without ApiKey
         AiOptions defaults = new();
+        defaults.ChatModel.ShouldBe("gemini-4-hydrogen");
+        defaults.EmbeddingModel.ShouldBe("gemini-embedding-2");
         defaults.IsConfigured.ShouldBeFalse();
         defaults.ResolveApiKey().ShouldBeNull();
         AiOptions.IsValid(defaults).ShouldBeTrue();
+
+        // Cloud Gemini endpoint preconfigured in appsettings.json without ApiKey -> stays in Offline Fallback
+        AiOptions geminiWithoutKey = new()
+        {
+            Endpoint = "https://generativelanguage.googleapis.com/v1beta/openai/",
+            ApiKey = ""
+        };
+        geminiWithoutKey.IsConfigured.ShouldBeFalse();
+        geminiWithoutKey.ResolveApiKey().ShouldBeNull();
+        AiOptions.IsValid(geminiWithoutKey).ShouldBeTrue();
+
+        // Cloud Gemini endpoint WITH ApiKey -> Configured
+        AiOptions geminiWithKey = new()
+        {
+            Endpoint = "https://generativelanguage.googleapis.com/v1beta/openai/",
+            ApiKey = "AIza-test-key"
+        };
+        geminiWithKey.IsConfigured.ShouldBeTrue();
+        geminiWithKey.ResolveApiKey().ShouldBe("AIza-test-key");
+        AiOptions.IsValid(geminiWithKey).ShouldBeTrue();
 
         // Cloud API key without custom endpoint -> Configured
         AiOptions cloud = new() { ApiKey = "sk-test-key" };
@@ -276,7 +298,7 @@ public sealed class AiRagEngineTests
         cloud.ResolveApiKey().ShouldBe("sk-test-key");
         AiOptions.IsValid(cloud).ShouldBeTrue();
 
-        // Local Ollama endpoint without API key -> Configured with local placeholder credential
+        // Local Ollama loopback endpoint without API key -> Configured with local placeholder credential
         AiOptions localOllama = new() { Endpoint = "http://localhost:11434/v1", ApiKey = "" };
         localOllama.IsConfigured.ShouldBeTrue();
         localOllama.ResolveApiKey().ShouldBe(AiOptions.LocalEndpointPlaceholderApiKey);
