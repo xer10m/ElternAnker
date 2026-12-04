@@ -4,7 +4,9 @@ namespace ElternAnker.Infrastructure.Abstractions;
 
 public sealed record DialogTurnResult(
     ReflectionSession Session,
-    string AssistantMessage);
+    string AssistantMessage,
+    bool UsedOfflineFallback = false,
+    string? ModelUsed = null);
 
 public interface IDialogStateMachine
 {

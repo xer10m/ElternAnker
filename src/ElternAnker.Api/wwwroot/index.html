@@ -463,6 +463,9 @@
         let currentState = null;
         let conversationMessages = [];
         let currentRating = 0;
+        let isAiModeEnabled = false;
+        let configuredChatModel = null;
+        let activeModeLabel = '';
 
         // ---- DOM refs ----
         const startScreen      = document.getElementById('start-screen');
@@ -494,13 +497,20 @@
                 const res = await fetch(`${API_BASE}/status`);
                 if (!res.ok) return;
                 const status = await res.json();
+                isAiModeEnabled = Boolean(status.isAiActive);
+                configuredChatModel = status.chatModel || null;
+                activeModeLabel = status.activeModeLabel || '';
                 modeBadge.style.display = 'inline-block';
-                if (status.isAiActive) {
-                    const modelSuffix = status.chatModel ? ` (${status.chatModel})` : '';
-                    modeBadge.textContent = `✨ ${status.activeModeLabel}${modelSuffix}`;
+                if (isAiModeEnabled) {
+                    const modelSuffix = configuredChatModel ? ` (${configuredChatModel})` : '';
+                    modeBadge.textContent = `✨ ${activeModeLabel}${modelSuffix}`;
+                    modeBadge.title = configuredChatModel
+                        ? `Aktiver Coaching-Modus: ${activeModeLabel} (${configuredChatModel})`
+                        : `Aktiver Coaching-Modus: ${activeModeLabel}`;
                     modeBadge.classList.add('ai-active');
                 } else {
-                    modeBadge.textContent = `🧩 ${status.activeModeLabel}`;
+                    modeBadge.textContent = `🧩 ${activeModeLabel}`;
+                    modeBadge.title = `Aktiver Coaching-Modus: ${activeModeLabel}`;
                     modeBadge.classList.remove('ai-active');
                 }
             } catch (err) {
@@ -646,6 +656,16 @@
                 updateStateBadge(currentState);
                 updateInputPlaceholder(currentState);
                 appendMessage('assistant', data.assistantMessage);
+
+                if (data.usedOfflineFallback === true && isAiModeEnabled) {
+                    appendMessage('system', 'ℹ️ Das KI-Modell war kurzzeitig nicht erreichbar – diese Antwort stammt aus dem lokalen Fallback.');
+                } else if (isAiModeEnabled && data.modelUsed && configuredChatModel && data.modelUsed !== configuredChatModel) {
+                    modeBadge.textContent = `✨ ${activeModeLabel} (${data.modelUsed})`;
+                    modeBadge.title = `Fallback-Modell aktiv: ${data.modelUsed} (Standard: ${configuredChatModel})`;
+                } else if (isAiModeEnabled && data.modelUsed && configuredChatModel && data.modelUsed === configuredChatModel) {
+                    modeBadge.textContent = `✨ ${activeModeLabel} (${configuredChatModel})`;
+                    modeBadge.title = `Aktiver Coaching-Modus: ${activeModeLabel} (${configuredChatModel})`;
+                }
 
                 // Show feedback bar only when session reaches AwaitingFeedback (after Turn 4 closing)
                 if (data.state === 'AwaitingFeedback') {

@@ -45,6 +45,13 @@ Wir erweitern `SessionState` um den Zwischenzustand `Reflecting` zu einem vollst
 - Der neue VSA-Slice `GET /api/sessions/status` (`Features/Sessions/GetStatus/`, `IQueryHandler<GetStatusQuery, CoachingStatusResponse>`) meldet `IsAiActive`, `ActiveModeLabel` und `ChatModel`.
 - `wwwroot/index.html` zeigt im Header ein dezentes Status-Badge (`✨ KI aktiv (<Modell>)` vs. `🧩 Offline-Fallback`), unterstützt den Zustand `'Reflecting': '🌱 Eigene Reflexion'` mit aktivem Eingabefeld (Placeholder *„Dein Gedanke zur Reflexionsfrage …“*) und blendet die Sterne-Bewertungsleiste erst nach Turn 4 (`AwaitingFeedback`) ein.
 
+### 5. Zweistufiger LLM-Fallback & Laufzeit-Transparenz (Nachtrag)
+- `AiOptions` ergänzt das optionale `FallbackChatModel` (Standard `gemini-2.5-flash`) mit Prüfung `HasDistinctFallbackChatModel` sowie schlanke Resilienz-Defaults (`MaxRetries = 1`, `NetworkTimeoutSeconds = 25` für `OpenAIClientOptions`), damit ein Failover bei `HTTP 503`/`429` zügig greift.
+- Bei konfiguriertem abweichendem Fallback-Modell komponiert `ConfiguredAiClients` zwei OpenTelemetry-instrumentierte `IChatClient`-Instanzen über die `DelegatingChatClient`-Middleware `FallbackChatClient` (`.AsBuilder().UseFallback(...)`), die bei Provider-Fehlern oder leerer Primärantwort einmalig geloggt auf `FallbackChatModel` ausweicht und `ChatResponse.ModelId` befüllt.
+- `IRagEngine` liefert typisiert `RagGenerationResult(Message, UsedOfflineFallback, ModelUsed)` (unter Auswertung von `ChatResponse.ModelId` / `ChatClientMetadata`): Erst wenn die gesamte LLM-Pipeline fehlschlägt, fällt `AiRagEngine` geloggt auf `StubRagEngine` (`UsedOfflineFallback = true, ModelUsed = null`) zurück.
+- `DialogTurnResult` und `ChatResponse` reichen `UsedOfflineFallback` und `ModelUsed` bis an die Web-UI durch. Im aktiven KI-Modus zeigt `wwwroot/index.html` bei `usedOfflineFallback === true` eine dezente System-Hinweismeldung im Chat an und aktualisiert das Header-Badge/Tooltip, sobald `FallbackChatModel` einspringt.
+- `ImpulseSystemPrompt` weist explizit auf ein warmes, wertschätzendes Aufgreifen bei Ablehnung der Hypothese („nein“ / „nicht ganz“) hin, und `StubRagEngine.GenerateImpulseAsync` formuliert den Notfall-Impuls als warmen Fließtext ohne technische Listen-Präfixe.
+
 ---
 
 ## Konsequenzen

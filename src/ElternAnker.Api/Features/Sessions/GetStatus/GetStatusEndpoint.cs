@@ -48,7 +48,7 @@ public sealed class GetStatusHandler(
         bool isAiActive = _ragEngine is AiRagEngine;
 
         CoachingStatusResponse response = isAiActive
-            ? new(true, AiModeLabel, _aiOptions.Value.ChatModel)
+            ? new(true, AiModeLabel, _aiOptions.Value.ResolveChatModel())
             : new(false, FallbackModeLabel, null);
 
         return Task.FromResult(response);

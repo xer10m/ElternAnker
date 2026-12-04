@@ -106,12 +106,16 @@ public sealed class AiCoachingIntegrationTests : IClassFixture<ElternAnkerApiFac
         // Turn 1: CollectingContext -> HypothesisFallback (zero lexical overlap: "Kaspertheater")
         ApiChatResponse turn1 = await SendChatAsync(client, start.SessionId, "Heute gab es wieder nur Kaspertheater.");
         turn1.State.ShouldBe(SessionState.HypothesisFallback);
+        turn1.UsedOfflineFallback.ShouldBeFalse();
+        turn1.ModelUsed.ShouldNotBeNullOrWhiteSpace();
         turn1.AssistantMessage.Count(c => c == '?').ShouldBe(1);
         turn1.AssistantMessage.ShouldNotContain("Und wie lange geht das schon so?");
 
         // Turn 2: HypothesisFallback -> DeliveringImpulse (hybrid search ALREADY grounds the hypothesis!)
         ApiChatResponse turn2 = await SendChatAsync(client, start.SessionId, "Das zehrt an meinen Nerven.");
         turn2.State.ShouldBe(SessionState.DeliveringImpulse);
+        turn2.UsedOfflineFallback.ShouldBeFalse();
+        turn2.ModelUsed.ShouldNotBeNullOrWhiteSpace();
         turn2.AssistantMessage.Count(c => c == '?').ShouldBe(1);
 
         string turn2Prompt = string.Join("\n", fakeChat.CallHistory[1].Select(m => m.Text));
@@ -122,6 +126,8 @@ public sealed class AiCoachingIntegrationTests : IClassFixture<ElternAnkerApiFac
         // Turn 3: DeliveringImpulse -> Reflecting (stores RetrievedChunkIds and enforces 1 question)
         ApiChatResponse turn3 = await SendChatAsync(client, start.SessionId, "Ja, genau.");
         turn3.State.ShouldBe(SessionState.Reflecting);
+        turn3.UsedOfflineFallback.ShouldBeFalse();
+        turn3.ModelUsed.ShouldNotBeNullOrWhiteSpace();
         turn3.AssistantMessage.ShouldContain("Dein Kind sucht mit seinem Humor echte Verbindung.");
         turn3.AssistantMessage.Count(c => c == '?').ShouldBe(1);
         turn3.AssistantMessage.ShouldNotContain("Und willst du morgen mit der Lehrkraft reden?");
@@ -140,8 +146,82 @@ public sealed class AiCoachingIntegrationTests : IClassFixture<ElternAnkerApiFac
         // Turn 4: Reflecting -> AwaitingFeedback (strips accidental trailing question from LLM!)
         ApiChatResponse turn4 = await SendChatAsync(client, start.SessionId, "Es möchte wohl einfach dazugehören und Freude teilen.");
         turn4.State.ShouldBe(SessionState.AwaitingFeedback);
+        turn4.UsedOfflineFallback.ShouldBeFalse();
+        turn4.ModelUsed.ShouldNotBeNullOrWhiteSpace();
         turn4.AssistantMessage.ShouldContain("Du begleitest es mit viel Herz.");
         turn4.AssistantMessage.ShouldNotContain("Möchtest du morgen direkt etwas ausprobieren?");
+        SingleQuestionGuardrail.ContainsQuestion(turn4.AssistantMessage).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task ChatFlow_WhenChatClientFailsWith503_ReturnsOkWithUsedOfflineFallbackTrue()
+    {
+        // Arrange
+        using AiRagEngineTests.ThrowingChatClient throwingChat = new("Simulated HTTP 503 Service Unavailable");
+
+        using var factory = _baseFactory.WithWebHostBuilder(builder =>
+            builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<IChatClient>();
+                services.AddSingleton<IChatClient>(throwingChat);
+            }));
+
+        using HttpClient client = factory.CreateClient();
+
+        PedagogyChunk target = TestChunks.Create(
+            id: "ai-outage-anziehen",
+            topic: "Anziehen ohne Machtkampf",
+            minAgeYears: 2,
+            maxAgeYears: 5,
+            tags: ["anziehen", "jacke", "autonomiephase"],
+            situationTriggers: ["Morgens beim Anziehen wirft mein Kind die Jacke weg."],
+            coreConcept: "OUTAGE-TARGET-CONCEPT",
+            reframingPerspective: "OUTAGE-TARGET-PERSPEKTIVE: Dein Kind möchte selbstwirksam sein.",
+            actionableIdeas: ["OUTAGE-TARGET-IMPULS: Biete zwei Jacken zur Auswahl an."],
+            reflectionQuestion: "OUTAGE-TARGET-FRAGE: Wo darf dein Kind morgen wählen?");
+
+        PedagogyChunk distractor1 = TestChunks.ToothbrushingDistractor("outage-dist-1");
+        PedagogyChunk distractor2 = TestChunks.HomeworkDistractor("outage-dist-2");
+
+        HttpResponseMessage upload = await client.PostAsJsonAsync(
+            "/api/chunks/batch",
+            new[] { distractor1, distractor2, target });
+        upload.StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        HttpResponseMessage startResp = await client.PostAsJsonAsync(
+            "/api/sessions/start",
+            new StartSessionRequest(ChildAgeYears: 3));
+        startResp.StatusCode.ShouldBe(HttpStatusCode.OK);
+        StartSessionResponse? start = await startResp.Content.ReadFromJsonAsync<StartSessionResponse>();
+        start.ShouldNotBeNull();
+
+        // Act & Assert: All 4 turns return 200 OK (never 500) and transparently flag UsedOfflineFallback = true
+        ApiChatResponse turn1 = await SendChatAsync(client, start.SessionId, "Morgens beim Anziehen wirft mein Kind die Jacke weg.");
+        turn1.State.ShouldBe(SessionState.HypothesisFallback);
+        turn1.UsedOfflineFallback.ShouldBeTrue();
+        turn1.ModelUsed.ShouldBeNull();
+
+        ApiChatResponse turn2 = await SendChatAsync(client, start.SessionId, "Der Zeitdruck macht mich wahnsinnig.");
+        turn2.State.ShouldBe(SessionState.DeliveringImpulse);
+        turn2.UsedOfflineFallback.ShouldBeTrue();
+        turn2.ModelUsed.ShouldBeNull();
+        turn2.AssistantMessage.ShouldContain("OUTAGE-TARGET-PERSPEKTIVE");
+        turn2.AssistantMessage.ShouldNotContain("DISTRAKTOR");
+
+        ApiChatResponse turn3 = await SendChatAsync(client, start.SessionId, "Nein, eigentlich war es nicht nur der Zeitdruck.");
+        turn3.State.ShouldBe(SessionState.Reflecting);
+        turn3.UsedOfflineFallback.ShouldBeTrue();
+        turn3.ModelUsed.ShouldBeNull();
+        turn3.AssistantMessage.ShouldContain("OUTAGE-TARGET-PERSPEKTIVE");
+        turn3.AssistantMessage.ShouldContain("OUTAGE-TARGET-IMPULS");
+        turn3.AssistantMessage.ShouldContain("OUTAGE-TARGET-FRAGE");
+        turn3.AssistantMessage.ShouldNotContain("- Perspektivwechsel:");
+        turn3.AssistantMessage.ShouldNotContain("DISTRAKTOR");
+
+        ApiChatResponse turn4 = await SendChatAsync(client, start.SessionId, "Ich nehme mir morgen fünf Minuten mehr Puffer.");
+        turn4.State.ShouldBe(SessionState.AwaitingFeedback);
+        turn4.UsedOfflineFallback.ShouldBeTrue();
+        turn4.ModelUsed.ShouldBeNull();
         SingleQuestionGuardrail.ContainsQuestion(turn4.AssistantMessage).ShouldBeFalse();
     }
 

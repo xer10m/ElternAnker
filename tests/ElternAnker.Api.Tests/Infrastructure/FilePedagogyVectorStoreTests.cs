@@ -88,25 +88,7 @@ public sealed class FilePedagogyVectorStoreTests : IDisposable
     }
 
     [Fact]
-    public async Task AddOrUpdateAsync_WithSameIdAndIdenticalContent_IsIdempotent()
-    {
-        // Arrange
-        FilePedagogyVectorStore store = new(_testDirectory);
-        PedagogyChunk chunk = TestChunks.Create("autonomie-anziehen", "Autonomie beim Anziehen");
-
-        // Act
-        PedagogyChunk first = await store.AddOrUpdateAsync(chunk);
-        PedagogyChunk second = await store.AddOrUpdateAsync(chunk with { Tags = [.. chunk.Tags] });
-
-        // Assert
-        first.Id.ShouldBe(chunk.Id);
-        second.Id.ShouldBe(chunk.Id);
-        (await store.GetAllAsync()).Count.ShouldBe(1);
-        Directory.GetFiles(_testDirectory, "*.json").Length.ShouldBe(1);
-    }
-
-    [Fact]
-    public async Task AddOrUpdateAsync_WithSameIdButDifferentContent_KeepsBothViaDeterministicHashSuffix()
+    public async Task AddOrUpdateAsync_SameId_IsIdempotentForIdenticalContentAndSuffixesDifferentContent()
     {
         // Arrange - same slug extracted from two different podcast episodes
         FilePedagogyVectorStore store = new(_testDirectory);
@@ -115,17 +97,21 @@ public sealed class FilePedagogyVectorStoreTests : IDisposable
         string expectedSuffixedId = $"{episodeB.Id}-{episodeB.ComputeContentHash()[..8]}";
 
         // Act
-        await store.AddOrUpdateAsync(episodeA);
+        PedagogyChunk firstA = await store.AddOrUpdateAsync(episodeA);
+        PedagogyChunk repeatedA = await store.AddOrUpdateAsync(episodeA with { Tags = [.. episodeA.Tags] });
         PedagogyChunk storedB = await store.AddOrUpdateAsync(episodeB);
         PedagogyChunk storedBAgain = await store.AddOrUpdateAsync(episodeB);
 
         // Assert
+        firstA.Id.ShouldBe(episodeA.Id);
+        repeatedA.Id.ShouldBe(episodeA.Id);
         storedB.Id.ShouldBe(expectedSuffixedId);
         storedB.CoreConcept.ShouldBe(episodeB.CoreConcept);
         storedBAgain.Id.ShouldBe(expectedSuffixedId);
 
         IReadOnlyList<PedagogyChunk> all = await store.GetAllAsync();
         all.Count.ShouldBe(2);
+        Directory.GetFiles(_testDirectory, "*.json").Length.ShouldBe(2);
         all.Single(c => c.Id == episodeA.Id).CoreConcept.ShouldBe(episodeA.CoreConcept);
 
         FilePedagogyVectorStore reloaded = new(_testDirectory);

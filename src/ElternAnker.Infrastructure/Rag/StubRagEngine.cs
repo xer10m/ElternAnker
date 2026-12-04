@@ -22,12 +22,12 @@ public sealed class StubRagEngine : IRagEngine
     internal const string DefaultClosing =
         "Danke, dass du dir heute Abend diesen Moment für dich und dein Kind genommen hast. Dein bewusster Blick macht im Alltag den größten Unterschied – du begleitest dein Kind mit viel Wärme und Fürsorge.";
 
-    public Task<string> GenerateClarifyingQuestionAsync(
+    public Task<RagGenerationResult> GenerateClarifyingQuestionAsync(
         ReflectionSession session,
         CancellationToken cancellationToken = default) =>
-        Task.FromResult(DefaultClarifyingQuestion);
+        Task.FromResult(OfflineResult(DefaultClarifyingQuestion));
 
-    public Task<string> GenerateHypothesisAsync(
+    public Task<RagGenerationResult> GenerateHypothesisAsync(
         ReflectionSession session,
         IReadOnlyList<PedagogyChunk> contextChunks,
         CancellationToken cancellationToken = default)
@@ -35,7 +35,7 @@ public sealed class StubRagEngine : IRagEngine
         PedagogyChunk? primaryChunk = contextChunks.Count > 0 ? contextChunks[0] : null;
         if (primaryChunk is null)
         {
-            return Task.FromResult(DefaultHypothesis);
+            return Task.FromResult(OfflineResult(DefaultHypothesis));
         }
 
         string groundedPerspective = !string.IsNullOrWhiteSpace(primaryChunk.ReframingPerspective)
@@ -45,47 +45,54 @@ public sealed class StubRagEngine : IRagEngine
         string cleanPerspective = SingleQuestionGuardrail.StripQuestions(groundedPerspective);
         if (string.IsNullOrWhiteSpace(cleanPerspective))
         {
-            return Task.FromResult(DefaultHypothesis);
+            return Task.FromResult(OfflineResult(DefaultHypothesis));
         }
 
         string hypothesis = string.Create(
             CultureInfo.InvariantCulture,
             $"{cleanPerspective} {DefaultHypothesisConfirmationQuestion}");
 
-        return Task.FromResult(hypothesis);
+        return Task.FromResult(OfflineResult(hypothesis));
     }
 
-    public Task<string> GenerateImpulseAsync(
+    public Task<RagGenerationResult> GenerateImpulseAsync(
         ReflectionSession session,
-        List<PedagogyChunk> contextChunks,
+        IReadOnlyList<PedagogyChunk> contextChunks,
         CancellationToken cancellationToken = default)
     {
         PedagogyChunk? primaryChunk = contextChunks.Count > 0 ? contextChunks[0] : null;
         StringBuilder sb = new();
 
-        sb.AppendLine("Reflexionsimpuls:");
         if (primaryChunk is not null)
         {
-            sb.AppendLine(CultureInfo.InvariantCulture, $"- Perspektivwechsel: {primaryChunk.ReframingPerspective}");
+            sb.AppendLine(primaryChunk.ReframingPerspective);
+
             if (primaryChunk.ActionableIdeas.Count > 0)
             {
-                sb.AppendLine(CultureInfo.InvariantCulture, $"- Konkreter Impuls: {primaryChunk.ActionableIdeas[0]}");
+                sb.AppendLine();
+                sb.AppendLine(CultureInfo.InvariantCulture, $"Ein kleiner Impuls für euren Alltag: {primaryChunk.ActionableIdeas[0]}");
             }
 
-            sb.AppendLine(CultureInfo.InvariantCulture, $"- Frage zur Reflexion: {primaryChunk.ReflectionQuestion}");
+            sb.AppendLine();
+            sb.Append(primaryChunk.ReflectionQuestion);
         }
         else
         {
-            sb.AppendLine("- Perspektivwechsel: Hinter herausforderndem Verhalten steht oft ein ungestilltes Grundbedürfnis nach Nähe oder Autonomie.");
-            sb.AppendLine("- Konkreter Impuls: Atme dreimal tief durch, bevor du in die Situation gehst.");
-            sb.AppendLine("- Frage zur Reflexion: Was brauchte dein Kind im Kern in diesem Moment?");
+            sb.AppendLine("Hinter herausforderndem Verhalten steht oft ein ungestilltes Grundbedürfnis nach Nähe oder Autonomie.");
+            sb.AppendLine();
+            sb.AppendLine("Ein kleiner Impuls für euren Alltag: Atme dreimal tief durch, bevor du in die Situation gehst.");
+            sb.AppendLine();
+            sb.Append("Was brauchte dein Kind im Kern in diesem Moment?");
         }
 
-        return Task.FromResult(sb.ToString().Trim());
+        return Task.FromResult(OfflineResult(sb.ToString().Trim()));
     }
 
-    public Task<string> GenerateClosingAsync(
+    public Task<RagGenerationResult> GenerateClosingAsync(
         ReflectionSession session,
         CancellationToken cancellationToken = default) =>
-        Task.FromResult(DefaultClosing);
+        Task.FromResult(OfflineResult(DefaultClosing));
+
+    private static RagGenerationResult OfflineResult(string message) =>
+        new(message, UsedOfflineFallback: true, ModelUsed: null);
 }

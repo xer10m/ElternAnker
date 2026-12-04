@@ -24,7 +24,6 @@ app.MapDefaultEndpoints();
 // Serve the chat UI from wwwroot/
 app.UseDefaultFiles();
 app.UseStaticFiles();
-app.MapStaticAssets();
 
 if (app.Environment.IsDevelopment())
 {

@@ -1,4 +1,5 @@
 using System.ClientModel;
+using System.ClientModel.Primitives;
 using ElternAnker.Infrastructure.Abstractions;
 using ElternAnker.Infrastructure.Ai;
 using ElternAnker.Infrastructure.Rag;
@@ -58,13 +59,21 @@ public static class InfrastructureServiceCollectionExtensions
 
         services.AddScoped<IRagEngine>(sp =>
         {
-            IChatClient? chatClient =
-                sp.GetService<IChatClient>()
-                ?? sp.GetRequiredService<ConfiguredAiClients>().ChatClient;
+            IChatClient? injectedChatClient = sp.GetService<IChatClient>();
+            ConfiguredAiClients configuredClients = sp.GetRequiredService<ConfiguredAiClients>();
+            IChatClient? chatClient = injectedChatClient ?? configuredClients.ChatClient;
 
-            return chatClient is not null
-                ? new AiRagEngine(chatClient, sp.GetRequiredService<ILogger<AiRagEngine>>())
-                : new StubRagEngine();
+            if (chatClient is null)
+            {
+                return new StubRagEngine();
+            }
+
+            AiOptions aiOptions = sp.GetRequiredService<IOptions<AiOptions>>().Value;
+
+            return new AiRagEngine(
+                chatClient,
+                sp.GetRequiredService<ILogger<AiRagEngine>>(),
+                primaryModelName: aiOptions.ResolveChatModel());
         });
 
         services.AddScoped<IDialogStateMachine, DialogStateMachine>();
@@ -84,22 +93,54 @@ public static class InfrastructureServiceCollectionExtensions
             }
 
             ApiKeyCredential credential = new(resolvedApiKey);
-            OpenAIClient openAiClient = string.IsNullOrWhiteSpace(value.Endpoint)
-                ? new OpenAIClient(credential)
-                : new OpenAIClient(credential, new OpenAIClientOptions
-                {
-                    Endpoint = new Uri(value.Endpoint, UriKind.Absolute)
-                });
+            OpenAIClientOptions clientOptions = new()
+            {
+                NetworkTimeout = TimeSpan.FromSeconds(value.NetworkTimeoutSeconds),
+                RetryPolicy = new ClientRetryPolicy(maxRetries: value.MaxRetries)
+            };
 
-            ChatClient = openAiClient
-                .GetChatClient(value.ChatModel)
+            if (!string.IsNullOrWhiteSpace(value.Endpoint))
+            {
+                clientOptions.Endpoint = new Uri(value.Endpoint, UriKind.Absolute);
+            }
+
+            OpenAIClient openAiClient = new(credential, clientOptions);
+
+            string primaryModel = value.ResolveChatModel();
+            IChatClient primaryChatClient = openAiClient
+                .GetChatClient(primaryModel)
                 .AsIChatClient()
                 .AsBuilder()
                 .UseOpenTelemetry(loggerFactory, sourceName: AiOptions.TelemetrySourceName)
                 .Build();
 
+            string? fallbackModel = value.ResolveFallbackChatModel();
+            if (fallbackModel is not null)
+            {
+                IChatClient fallbackChatClient = openAiClient
+                    .GetChatClient(fallbackModel)
+                    .AsIChatClient()
+                    .AsBuilder()
+                    .UseOpenTelemetry(loggerFactory, sourceName: AiOptions.TelemetrySourceName)
+                    .Build();
+
+                ChatClient = primaryChatClient
+                    .AsBuilder()
+                    .UseFallback(
+                        fallbackChatClient,
+                        loggerFactory.CreateLogger<FallbackChatClient>(),
+                        primaryModelName: primaryModel,
+                        fallbackModelName: fallbackModel,
+                        disposeFallbackClient: true)
+                    .Build();
+            }
+            else
+            {
+                ChatClient = primaryChatClient;
+            }
+
             EmbeddingGenerator = openAiClient
-                .GetEmbeddingClient(value.EmbeddingModel)
+                .GetEmbeddingClient(value.EmbeddingModel.Trim())
                 .AsIEmbeddingGenerator()
                 .AsBuilder()
                 .UseOpenTelemetry(loggerFactory, sourceName: AiOptions.TelemetrySourceName)

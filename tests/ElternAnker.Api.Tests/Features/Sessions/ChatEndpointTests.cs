@@ -89,8 +89,11 @@ public sealed class ChatEndpointTests(ElternAnkerApiFactory factory)
         // 5. Turn 3: Short confirmation -> impulse delivered, transitions to Reflecting, persists RetrievedChunkIds
         ChatResponse turn3 = await SendChatAsync(startBody.SessionId, "Ja, das stimmt genau.");
         turn3.State.ShouldBe(SessionState.Reflecting);
+        turn3.UsedOfflineFallback.ShouldBeTrue();
+        turn3.ModelUsed.ShouldBeNull();
         turn3.AssistantMessage.ShouldContain("Zähneputzen als fantasievolles Abenteuer statt Machtkampf");
         turn3.AssistantMessage.ShouldContain("Kleine Zahnmonster mit der Zahnbürste wegjagen");
+        turn3.AssistantMessage.ShouldNotContain("- Perspektivwechsel:");
         turn3.AssistantMessage.ShouldNotContain("DISTRAKTOR");
         SingleQuestionGuardrail.ContainsQuestion(turn3.AssistantMessage).ShouldBeTrue();
 

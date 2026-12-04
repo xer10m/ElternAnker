@@ -40,7 +40,9 @@ public sealed record ChatResponse(
     Guid SessionId,
     SessionState State,
     string AssistantMessage,
-    DateTimeOffset Timestamp);
+    DateTimeOffset Timestamp,
+    bool UsedOfflineFallback = false,
+    string? ModelUsed = null);
 
 public sealed record ChatResult(bool IsSuccess, ChatResponse? Response, string? ErrorMessage = null)
 {
@@ -72,7 +74,9 @@ public sealed class ChatHandler(
             SessionId: turnResult.Session.SessionId,
             State: turnResult.Session.CurrentState,
             AssistantMessage: turnResult.AssistantMessage,
-            Timestamp: DateTimeOffset.UtcNow);
+            Timestamp: DateTimeOffset.UtcNow,
+            UsedOfflineFallback: turnResult.UsedOfflineFallback,
+            ModelUsed: turnResult.ModelUsed);
 
         return ChatResult.Success(response);
     }

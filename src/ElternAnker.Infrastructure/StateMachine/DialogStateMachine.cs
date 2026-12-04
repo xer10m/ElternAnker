@@ -32,13 +32,15 @@ public sealed class DialogStateMachine(
         SessionState nextState;
         string? selectedImpulse = session.SelectedImpulse;
         IReadOnlyList<string> retrievedChunkIds = session.RetrievedChunkIds;
+        bool usedOfflineFallback = false;
+        string? modelUsed = null;
 
         // 2. Handle 4-turn state transitions with single-question / zero-question guardrails
         switch (session.CurrentState)
         {
             case SessionState.CollectingContext:
-                string rawClarifying = await _ragEngine.GenerateClarifyingQuestionAsync(session, cancellationToken);
-                assistantMessage = EnsureSingleQuestion(
+                RagGenerationResult rawClarifying = await _ragEngine.GenerateClarifyingQuestionAsync(session, cancellationToken);
+                (assistantMessage, usedOfflineFallback, modelUsed) = ApplySingleQuestion(
                     rawClarifying,
                     StubRagEngine.DefaultClarifyingQuestion,
                     StubRagEngine.DefaultClarifyingFocusQuestion,
@@ -53,8 +55,8 @@ public sealed class DialogStateMachine(
                     session.ChildAgeYears,
                     limit: DefaultSearchLimit,
                     cancellationToken);
-                string rawHypothesis = await _ragEngine.GenerateHypothesisAsync(session, hypothesisChunks, cancellationToken);
-                assistantMessage = EnsureSingleQuestion(
+                RagGenerationResult rawHypothesis = await _ragEngine.GenerateHypothesisAsync(session, hypothesisChunks, cancellationToken);
+                (assistantMessage, usedOfflineFallback, modelUsed) = ApplySingleQuestion(
                     rawHypothesis,
                     StubRagEngine.DefaultHypothesis,
                     StubRagEngine.DefaultHypothesisConfirmationQuestion,
@@ -70,8 +72,8 @@ public sealed class DialogStateMachine(
                     limit: DefaultSearchLimit,
                     cancellationToken);
                 retrievedChunkIds = impulseChunks.Select(c => c.Id).ToList();
-                string rawImpulse = await _ragEngine.GenerateImpulseAsync(session, impulseChunks.ToList(), cancellationToken);
-                assistantMessage = EnsureSingleQuestion(
+                RagGenerationResult rawImpulse = await _ragEngine.GenerateImpulseAsync(session, impulseChunks, cancellationToken);
+                (assistantMessage, usedOfflineFallback, modelUsed) = ApplySingleQuestion(
                     rawImpulse,
                     FallbackImpulseFull,
                     FallbackImpulseQuestion,
@@ -81,11 +83,21 @@ public sealed class DialogStateMachine(
                 break;
 
             case SessionState.Reflecting:
-                string rawClosing = await _ragEngine.GenerateClosingAsync(session, cancellationToken);
-                string strippedClosing = SingleQuestionGuardrail.StripQuestions(rawClosing);
-                assistantMessage = string.IsNullOrWhiteSpace(strippedClosing)
-                    ? StubRagEngine.DefaultClosing
-                    : strippedClosing;
+                RagGenerationResult rawClosing = await _ragEngine.GenerateClosingAsync(session, cancellationToken);
+                string strippedClosing = SingleQuestionGuardrail.StripQuestions(rawClosing.Message);
+                if (string.IsNullOrWhiteSpace(strippedClosing))
+                {
+                    assistantMessage = StubRagEngine.DefaultClosing;
+                    usedOfflineFallback = true;
+                    modelUsed = null;
+                }
+                else
+                {
+                    assistantMessage = strippedClosing;
+                    usedOfflineFallback = rawClosing.UsedOfflineFallback;
+                    modelUsed = rawClosing.ModelUsed;
+                }
+
                 nextState = SessionState.AwaitingFeedback;
                 break;
 
@@ -110,24 +122,26 @@ public sealed class DialogStateMachine(
             RetrievedChunkIds = retrievedChunkIds
         };
 
-        return new DialogTurnResult(updatedSession, assistantMessage);
+        return new DialogTurnResult(updatedSession, assistantMessage, usedOfflineFallback, modelUsed);
     }
 
-    private static string EnsureSingleQuestion(
-        string rawMessage,
+    private static (string Message, bool UsedOfflineFallback, string? ModelUsed) ApplySingleQuestion(
+        RagGenerationResult generation,
         string fallbackWhenEmpty,
         string fallbackQuestion,
         string separator)
     {
-        string enforced = SingleQuestionGuardrail.Enforce(rawMessage);
+        string enforced = SingleQuestionGuardrail.Enforce(generation.Message);
         if (string.IsNullOrWhiteSpace(enforced))
         {
-            return fallbackWhenEmpty;
+            return (fallbackWhenEmpty, true, null);
         }
 
-        return SingleQuestionGuardrail.ContainsQuestion(enforced)
+        string message = SingleQuestionGuardrail.ContainsQuestion(enforced)
             ? enforced
             : string.Create(CultureInfo.InvariantCulture, $"{enforced}{separator}{fallbackQuestion}");
+
+        return (message, generation.UsedOfflineFallback, generation.ModelUsed);
     }
 
     private static string BuildUserContextQuery(IReadOnlyList<ChatMessage> history) =>

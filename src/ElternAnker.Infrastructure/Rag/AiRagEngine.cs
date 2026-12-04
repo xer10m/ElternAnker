@@ -12,7 +12,8 @@ namespace ElternAnker.Infrastructure.Rag;
 
 public sealed partial class AiRagEngine(
     IChatClient chatClient,
-    ILogger<AiRagEngine>? logger = null) : IRagEngine
+    ILogger<AiRagEngine>? logger = null,
+    string? primaryModelName = null) : IRagEngine
 {
     private const string ClarifyingSystemPrompt = """
         Du bist ein warmer, bindungsorientierter Eltern-Coach („Abendlicht“).
@@ -38,6 +39,7 @@ public sealed partial class AiRagEngine(
         Regeln für deine Antwort:
         - Sprich den Elternteil liebevoll, wertfrei und auf Augenhöhe per „Du“ an (starte direkt ohne Brief-Anrede wie „Liebe/r“).
         - Nenne NIEMALS Quellen, Podcasts, Studien oder Host-Namen (wörtliche Beispielsätze für das Gespräch mit dem Kind sind erwünscht).
+        - Wenn der Elternteil die vorherige Hypothese abgelehnt oder eingeschränkt hat (z. B. „nein“ oder „nicht ganz“), greife das ausdrücklich, warm und wertschätzend auf, statt darüber hinwegzugehen, und knüpfe neu an seine eigene Schilderung an.
         - Bleibe inhaltlich eng an den bereitgestellten pädagogischen Coaching-Impulsen geerdet.
         - Antworte kompakt (ca. 4–6 Sätze): gib einen entlastenden Perspektivwechsel, einen konkreten alltagstauglichen Mikro-Impuls und schließe mit GENAU EINER sanften, offenen Reflexionsfrage ab.
         - Stelle an den Elternteil in der gesamten Antwort MAXIMAL EINE Frage.
@@ -54,38 +56,26 @@ public sealed partial class AiRagEngine(
     private static readonly StubRagEngine _fallbackEngine = new();
 
     private readonly IChatClient _chatClient = chatClient;
+    private readonly string? _primaryModelName = primaryModelName;
     private readonly ILogger<AiRagEngine> _logger = logger ?? NullLogger<AiRagEngine>.Instance;
 
-    public async Task<string> GenerateClarifyingQuestionAsync(
+    public Task<RagGenerationResult> GenerateClarifyingQuestionAsync(
         ReflectionSession session,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(session);
 
-        string userPrompt = BuildConversationPrompt(session);
-
-        try
-        {
-            string raw = await CompleteAsync(ClarifyingSystemPrompt, userPrompt, cancellationToken);
-            string enforced = SingleQuestionGuardrail.Enforce(raw);
-            if (string.IsNullOrWhiteSpace(enforced))
-            {
-                return string.Empty;
-            }
-
-            return SingleQuestionGuardrail.ContainsQuestion(enforced)
-                ? enforced
-                : string.Create(CultureInfo.InvariantCulture, $"{enforced} {StubRagEngine.DefaultClarifyingFocusQuestion}");
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
-        {
-            LogChatCompletionFallback(nameof(GenerateClarifyingQuestionAsync), ex);
-            string fallback = await _fallbackEngine.GenerateClarifyingQuestionAsync(session, cancellationToken);
-            return SingleQuestionGuardrail.Enforce(fallback);
-        }
+        return ExecuteWithFallbackAsync(
+            nameof(GenerateClarifyingQuestionAsync),
+            ClarifyingSystemPrompt,
+            BuildConversationPrompt(session),
+            raw => EnforceWithFallbackQuestion(raw, StubRagEngine.DefaultClarifyingFocusQuestion),
+            SingleQuestionGuardrail.Enforce,
+            ct => _fallbackEngine.GenerateClarifyingQuestionAsync(session, ct),
+            cancellationToken);
     }
 
-    public async Task<string> GenerateHypothesisAsync(
+    public Task<RagGenerationResult> GenerateHypothesisAsync(
         ReflectionSession session,
         IReadOnlyList<PedagogyChunk> contextChunks,
         CancellationToken cancellationToken = default)
@@ -93,74 +83,86 @@ public sealed partial class AiRagEngine(
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(contextChunks);
 
-        string userPrompt = BuildHypothesisPrompt(session, contextChunks);
-
-        try
-        {
-            string raw = await CompleteAsync(HypothesisSystemPrompt, userPrompt, cancellationToken);
-            string enforced = SingleQuestionGuardrail.Enforce(raw);
-            if (string.IsNullOrWhiteSpace(enforced))
-            {
-                return string.Empty;
-            }
-
-            return SingleQuestionGuardrail.ContainsQuestion(enforced)
-                ? enforced
-                : string.Create(CultureInfo.InvariantCulture, $"{enforced} {StubRagEngine.DefaultHypothesisConfirmationQuestion}");
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
-        {
-            LogChatCompletionFallback(nameof(GenerateHypothesisAsync), ex);
-            string fallback = await _fallbackEngine.GenerateHypothesisAsync(session, contextChunks, cancellationToken);
-            return SingleQuestionGuardrail.Enforce(fallback);
-        }
+        return ExecuteWithFallbackAsync(
+            nameof(GenerateHypothesisAsync),
+            HypothesisSystemPrompt,
+            BuildHypothesisPrompt(session, contextChunks),
+            raw => EnforceWithFallbackQuestion(raw, StubRagEngine.DefaultHypothesisConfirmationQuestion),
+            SingleQuestionGuardrail.Enforce,
+            ct => _fallbackEngine.GenerateHypothesisAsync(session, contextChunks, ct),
+            cancellationToken);
     }
 
-    public async Task<string> GenerateImpulseAsync(
+    public Task<RagGenerationResult> GenerateImpulseAsync(
         ReflectionSession session,
-        List<PedagogyChunk> contextChunks,
+        IReadOnlyList<PedagogyChunk> contextChunks,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(contextChunks);
 
-        string userPrompt = BuildImpulsePrompt(session, contextChunks);
-
-        try
-        {
-            string raw = await CompleteAsync(ImpulseSystemPrompt, userPrompt, cancellationToken);
-            return SingleQuestionGuardrail.Enforce(raw);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
-        {
-            LogChatCompletionFallback(nameof(GenerateImpulseAsync), ex);
-            string fallback = await _fallbackEngine.GenerateImpulseAsync(session, contextChunks, cancellationToken);
-            return SingleQuestionGuardrail.Enforce(fallback);
-        }
+        return ExecuteWithFallbackAsync(
+            nameof(GenerateImpulseAsync),
+            ImpulseSystemPrompt,
+            BuildImpulsePrompt(session, contextChunks),
+            SingleQuestionGuardrail.Enforce,
+            SingleQuestionGuardrail.Enforce,
+            ct => _fallbackEngine.GenerateImpulseAsync(session, contextChunks, ct),
+            cancellationToken);
     }
 
-    public async Task<string> GenerateClosingAsync(
+    public Task<RagGenerationResult> GenerateClosingAsync(
         ReflectionSession session,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(session);
 
-        string userPrompt = BuildConversationPrompt(session);
+        return ExecuteWithFallbackAsync(
+            nameof(GenerateClosingAsync),
+            ClosingSystemPrompt,
+            BuildConversationPrompt(session),
+            SingleQuestionGuardrail.StripQuestions,
+            SingleQuestionGuardrail.StripQuestions,
+            ct => _fallbackEngine.GenerateClosingAsync(session, ct),
+            cancellationToken);
+    }
 
+    private async Task<RagGenerationResult> ExecuteWithFallbackAsync(
+        string turnStage,
+        string systemPrompt,
+        string userPrompt,
+        Func<string, string> formatPrimary,
+        Func<string, string> formatFallback,
+        Func<CancellationToken, Task<RagGenerationResult>> fallbackFactory,
+        CancellationToken cancellationToken)
+    {
         try
         {
-            string raw = await CompleteAsync(ClosingSystemPrompt, userPrompt, cancellationToken);
-            return SingleQuestionGuardrail.StripQuestions(raw);
+            (string raw, string? modelUsed) = await CompleteAsync(systemPrompt, userPrompt, cancellationToken);
+            return new RagGenerationResult(formatPrimary(raw), UsedOfflineFallback: false, ModelUsed: modelUsed);
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
-            LogChatCompletionFallback(nameof(GenerateClosingAsync), ex);
-            string fallback = await _fallbackEngine.GenerateClosingAsync(session, cancellationToken);
-            return SingleQuestionGuardrail.StripQuestions(fallback);
+            LogChatCompletionFallback(turnStage, ex);
+            RagGenerationResult fallback = await fallbackFactory(cancellationToken);
+            return fallback with { Message = formatFallback(fallback.Message) };
         }
     }
 
-    private async Task<string> CompleteAsync(
+    private static string EnforceWithFallbackQuestion(string raw, string fallbackQuestion)
+    {
+        string enforced = SingleQuestionGuardrail.Enforce(raw);
+        if (string.IsNullOrWhiteSpace(enforced))
+        {
+            return string.Empty;
+        }
+
+        return SingleQuestionGuardrail.ContainsQuestion(enforced)
+            ? enforced
+            : string.Create(CultureInfo.InvariantCulture, $"{enforced} {fallbackQuestion}");
+    }
+
+    private async Task<(string RawText, string? ModelUsed)> CompleteAsync(
         string systemPrompt,
         string userPrompt,
         CancellationToken cancellationToken)
@@ -172,7 +174,10 @@ public sealed partial class AiRagEngine(
         ];
 
         ChatResponse response = await _chatClient.GetResponseAsync(messages, cancellationToken: cancellationToken);
-        return response.Text;
+        string? modelUsed = response.ModelId
+            ?? _primaryModelName
+            ?? _chatClient.GetService<ChatClientMetadata>()?.DefaultModelId;
+        return (response.Text, modelUsed);
     }
 
     private static string BuildConversationPrompt(ReflectionSession session)
@@ -207,7 +212,7 @@ public sealed partial class AiRagEngine(
         return sb.ToString().Trim();
     }
 
-    private static string BuildImpulsePrompt(ReflectionSession session, List<PedagogyChunk> contextChunks)
+    private static string BuildImpulsePrompt(ReflectionSession session, IReadOnlyList<PedagogyChunk> contextChunks)
     {
         StringBuilder sb = new();
         AppendConversationContext(sb, session);

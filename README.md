@@ -32,18 +32,23 @@ Ohne konfigurierten API-Key oder Custom-Endpoint läuft ElternAnker sofort fehle
 Für Hybrid-Retrieval (Embeddings) und LLM-Coaching via `Microsoft.Extensions.AI` genügt das Setzen der Konfiguration per User Secrets (niemals echte Keys in `appsettings.json` committen):
 
 ```bash
-# Google Gemini API (Standard-Konfiguration: gemini-4-hydrogen + gemini-embedding-2 sind bereits voreingestellt):
+# Google Gemini API (Standard-Konfiguration: gemini-4-hydrogen + Fallback gemini-2.5-flash + gemini-embedding-2 sind bereits voreingestellt):
 dotnet user-secrets --project src/ElternAnker.Api set "Ai:ApiKey" "<dein-gemini-api-key>"
+
+# Optional: eigenes sekundäres Fallback-Chatmodell (greift bei z. B. HTTP 503/429 vor dem lokalen Offline-Stub; leer lassen zum Deaktivieren):
+dotnet user-secrets --project src/ElternAnker.Api set "Ai:FallbackChatModel" "gemini-2.5-flash"
 
 # Alternativ OpenAI Cloud-API:
 dotnet user-secrets --project src/ElternAnker.Api set "Ai:Endpoint" ""
 dotnet user-secrets --project src/ElternAnker.Api set "Ai:ApiKey" "<dein-openai-api-key>"
 dotnet user-secrets --project src/ElternAnker.Api set "Ai:ChatModel" "gpt-4o-mini"
+dotnet user-secrets --project src/ElternAnker.Api set "Ai:FallbackChatModel" ""
 dotnet user-secrets --project src/ElternAnker.Api set "Ai:EmbeddingModel" "text-embedding-3-small"
 
 # Oder lokal via Ollama (ohne Cloud-API-Key – Loopback-Endpoint genügt):
 dotnet user-secrets --project src/ElternAnker.Api set "Ai:Endpoint" "http://localhost:11434/v1"
 dotnet user-secrets --project src/ElternAnker.Api set "Ai:ChatModel" "llama3.2"
+dotnet user-secrets --project src/ElternAnker.Api set "Ai:FallbackChatModel" ""
 dotnet user-secrets --project src/ElternAnker.Api set "Ai:EmbeddingModel" "nomic-embed-text"
 ```
 
